@@ -66,7 +66,7 @@ python sync_skills.py
 python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.4.0 --tag
+python sync_skills.py --ref v1.4.2 --tag
 ```
 
 ---
@@ -142,7 +142,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.4.0 --tag
+python sync_skills.py --ref v1.4.2 --tag
 ```
 
 ---
@@ -268,6 +268,15 @@ skills/
     ├── crestron-simpl-engineering/
     ├── crestron-home-engineering/
     └── infinitybridge-field-ops/
+```
+
+## Complementary Official Ecosystem (`Crestron/CrestronAISkills`)
+
+Crestron's official plugin marketplace at [`Crestron/CrestronAISkills`](https://github.com/Crestron/CrestronAISkills) complements `Infinity-Bridge/skills` (it does not replace the standalone SIMPL/Construct/CF 3.5 build tooling or InfinityBridge MCP workflows in this repo). You can install both side-by-side:
+
+```bash
+claude plugin marketplace add Crestron/CrestronAISkills
+copilot plugin marketplace add Crestron/CrestronAISkills
 ```
 
 ## Versioning & Source of Truth
