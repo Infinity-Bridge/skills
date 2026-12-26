@@ -1,7 +1,7 @@
 ---
 name: infinitybridge-field-ops
 description: Operate InfinityBridge Cloud fleet, projects, diagnostics, SFTP/FileOps, driver deploys, and operational console via 17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive). Use for general project/processor triage, `set_ai_read_only` unlocking, safe/operational console, and driver installs; for Crestron Home CWS v2 commissioning recipes use `crestron-home-engineering`.
-version: 1.3.1
+version: 1.4.0
 license: MIT
 compatibility: "Requires InfinityBridge Cloud MCP (/mcp) + INFINITY_API_KEY; optional InfinityBridge Proxy GPUI for LAN-only discovery/sideload."
 ---
@@ -27,7 +27,7 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 
 1. **Resolve and confirm the target first**: call `ib_fleet_read(scope="session")` or `ib_fleet_read(scope="processors")` before any write. Never assume a processor ID (`pid`).
 2. **Never confuse lab vs production targets**: confirm processor name, MAC, model, and project before mutating state.
-3. **Never touch secrets**: `/reveal` endpoints and plaintext credentials are hard-denied. Never ask users to paste `ibk_` API keys or device passwords into chat or logs.
+3. **Never touch secrets**: ALL `/reveal` endpoints (including device credential `/reveal` and `/api/organizations/provisioning-defaults/reveal`) and plaintext credentials are permanently hard-denied (`403 forbidden_reveal`) for MCP/AI clients. For managed/child devices, pass `targetId` + `credentialMode="org-chdevice"` on SFTP/SSH tools so Cloud resolves the org `chdevice` password server-side with zero plaintext exposure. Never ask users to paste `ibk_` API keys or device passwords into chat or logs.
 4. **Console & operational commands**: `ib_diagnostics(action="console")` allows read-only safe queries (`VER`, `UPTIME`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, `IPT -P:<slot>`) even on read-only projects, routing `SIMPLAccess` via SSH even when `connectionEpoch` is passed and falling back to SSH on `CTP authentication failed` or `409 processor_runtime_action_unavailable`. Bare `PROGLOAD` is excluded from safe read-only commands — use `ib_console_write` (or `program_upload(confirmLoad=true)`). `ib_console_write` enables `PROGRESET`, `PROGLOAD`, `REBOOT`, `ERRLOG CLEAR`, `CH API ...`, `CH LOGGER ...`, `COMPACT`, `NVRAMTEST`, `HOSTNAME`, `TIMEZONE` **only when the project is effectively writable**. Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied.
 5. **Strict optimistic concurrency**: `ib_webdriver_mutate` always sends `X-IB-Strict-Revision: 1` (even when `body` is omitted) and injects `expectedRevision` into plain-object bodies. On HTTP `409`, re-read and retry with the fresh revision.
 6. **Respect `202` with `retrySafe: false`**: driver deploys and `ib_simpl_write(action="signal_write")` are asynchronous — **never** automatically retry a `202` response. Poll status instead.
@@ -40,12 +40,12 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 ### Read-Only Tools (7)
 | Tool | Profiles | Summary |
 |---|---|---|
-| `ib_fleet_read` | `all\|home\|simpl` | `scope: session \| projects \| project \| project_inventory \| processors \| processor \| driver_updates_check \| driver_updates_status` |
+| `ib_fleet_read` | `all\|home\|simpl` | `scope: session \| projects \| project \| project_inventory \| processors \| processor \| driver_updates_check \| driver_updates_status` (surfaces non-secret `ibAdminStatus` / `provisioningDefaultsConfigured` when present in API payload) |
 | `ib_proxy_read` | `all\|home\|simpl` | `action: status \| lan_discover \| lan_probe \| driver_install_plan \| driver_install_status` |
 | `ib_diagnostics` | `all\|home\|simpl` | `action: logs \| metrics \| list_safe_commands \| console` (safe zero-arg catalog + 4 slot read patterns: `PROGCOMMENTS:<1-10>`, `APPSTAT -P:<1-10>`, `IPT -P:<1-10\|ALL> [-T]`, `IPTABLE -P:<1-10\|ALL> [-T]`; call `list_safe_commands` for the live list; bare `PROGLOAD` excluded) |
-| `ib_webdriver_read` | `all\|home` | `path?` or `preset: config_export \| entities_export \| lutron_overview \| ir_overview` (`includeDetails?`, `paginate?`, `section?`, `route?`, `pid?`) |
-| `ib_cws_read` | `all\|home` | Direct Cloud default (`route='cloud'`, no Proxy needed): `path?`, `auditDomains?`, or `preset: audit \| device_capabilities \| drivers \| backups \| programming_summary` (`deviceId?`, `includeCommands?`, `includeProperties?`, `summaryOnly`) |
-| `ib_files_read` | `all\|home\|simpl` | `action: targets \| list \| stat \| storage \| download` (`<= 512 KiB`, `encoding: utf8 \| base64`) |
+| `ib_webdriver_read` | `all\|home` | `path?` or `preset: config_export \| entities_export \| lutron_overview \| ir_overview \| integrations_overview` (`includeDetails?`, `summaryOnly?`, `paginate?`, `section?`, `route?`, `pid?`) |
+| `ib_cws_read` | `all\|home` | Direct Cloud default (`route='cloud'`, no Proxy needed): `path?`, `auditDomains?` (incl. `system_info`, `logs`), or `preset: audit \| system_health \| device_capabilities \| drivers \| backups \| programming_summary` (`deviceId?`, `includeCommands?`, `includeProperties?`, `summaryOnly`) |
+| `ib_files_read` | `all\|home\|simpl` | `action: targets \| list \| stat \| storage \| download` (`<= 512 KiB`, `encoding: utf8 \| base64`; optional `targetId`, `credentialMode: primary \| org-chdevice`) |
 | `ib_simpl_read` | `all\|simpl` | Non-Home (`409` on Home): `action: signals \| symbols \| programs \| debugger_watch` |
 
 ### Safe-Write Tools (2)
@@ -62,7 +62,7 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 | `ib_driver_deploy` | `all\|home` | `mode: cloud_release \| proxy_install \| proxy_sideload_dev` |
 | `ib_webdriver_mutate` | `all\|home` | `method`, `path`, `body?`, `bodyBase64?`, `contentType?`, `expectedRevision?`, `route?`, `pid?` (logic, `.ir`, thermostats, Organizer, Lutron) |
 | `ib_cws_mutate` | `all\|home` | Direct Cloud default (`route='cloud'`); denylist across ~700 `cp.*` cmds; `body` must be JSON object; `command` must match `body.CommandName`; `confirm: true` + `confirmCommand` for 17 high-impact ops; `degradeToConfigurePro: false` by default |
-| `ib_files_write` | `all\|home\|simpl` | `action: upload \| mkdir \| rename \| delete` (`upload <= 16 MiB`, protected-path guard) |
+| `ib_files_write` | `all\|home\|simpl` | `action: upload \| mkdir \| rename \| delete` (`upload <= 16 MiB`, protected-path guard; optional `targetId`, `credentialMode: primary \| org-chdevice`) |
 | `ib_simpl_write` | `all\|simpl` | Non-Home (`409` on Home): `action: signal_write` (numeric `0\|1` for `digital`, `400 invalid_signal_value`) `\| debugger_set_signal \| program_upload` (`confirmLoad: true` runs `PROGLOAD -P:<slot>` via SSH) |
 | `ib_console_write` | `all\|home\|simpl` | Requires effectively writable project: `action: console \| reboot \| progreset \| progload` (`confirm: true` for reboot/progreset/progload; factory wipes hard-denied) |
 

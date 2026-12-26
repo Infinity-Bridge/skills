@@ -143,3 +143,92 @@ Response:
 { "commandName": "cp.keypadConfiguration:setButtonAction", "parameters": { "buttonId": 1, "action": "RecallScene" } }
 ```
 Read back with `cp.programming:getModeActionItems`. `cp.processorKeypadEngravingOrdering:submitOrder` is permanently forbidden via MCP.
+
+## 6. Audio / Media Zones (`GET /cws/api/v2/media/`)
+
+> Always use lowercase `/cws/api/v2/media/` (`MediaDto { Connections, Zones, Sources }`). `/cws/api/v2/Media/Zones` silently returns `ServerVersionInfo` and is blocked by MCP (`400 invalid_media_route`).
+
+1. Inspect media topology (`GET /cws/api/v2/media/`):
+   Returns `Connections[]`, `Zones[]` (keyed by location ID), and `Sources[]`.
+2. Check compatible connectors (`POST /cws/api/v2/media/Command`):
+```json
+{ "commandName": "cp.media:getAllCompatibleConnectors", "parameters": {} }
+```
+3. Check routable endpoints for a room zone (`POST /cws/api/v2/media/52134/Command`):
+```json
+{ "commandName": "cp.mediaZone:findRoutableEndpoints", "parameters": {} }
+```
+4. Rename or enable a source (`POST /cws/api/v2/media/60010/Command`):
+```json
+{ "commandName": "cp.mediaSource:setName", "parameters": { "name": "Streaming Player 1" } }
+```
+```json
+{ "commandName": "cp.mediaSource:setEnabled", "parameters": { "enabled": true } }
+```
+5. Configure available sources & default source for a room (`POST /cws/api/v2/media/52134/Command`):
+```json
+{ "commandName": "cp.mediaZone:setSourcesAvailable", "parameters": { "sourceIds": [60010, 60011] } }
+```
+```json
+{ "commandName": "cp.mediaZone:setDefaultSource", "parameters": { "sourceId": 60010 } }
+```
+6. Route a device/source to a zone (`POST /cws/api/v2/media/Command`) and read back `GET /cws/api/v2/media/`:
+```json
+{ "commandName": "cp.media:connectDeviceToZone", "parameters": { "sourceDeviceId": 60010, "zoneId": 52134 } }
+```
+Verify updated routing in `Connections[]` and `Zones[]` via `readbackPath: "/cws/api/v2/media/"`.
+
+## 7. Climate / HVAC & Thermostats (`UxCategories=Thermostat`)
+
+1. Discover thermostats with full capabilities (`GET /cws/api/v2/Devices?UxCategories=Thermostat&IncludeCommands=true&IncludeProperties=true`):
+   Returns a dictionary keyed by device ID (`Dictionary<int, DeviceDto>`).
+2. Set operating mode (`POST /cws/api/v2/Devices/52088/Command`, `readbackPath: "/cws/api/v2/Devices/52088?IncludeProperties=true"`):
+```json
+{ "commandName": "thermostat:setMode", "parameters": { "mode": "Auto" } }
+```
+3. Set heat / cool / auto setpoints (verify exact unit & bounds from device `PropertyValues` first):
+```json
+{ "commandName": "thermostat:setHeatSetpoint", "parameters": { "setpoint": 20.5 } }
+```
+```json
+{ "commandName": "thermostat:setCoolSetpoint", "parameters": { "setpoint": 24.0 } }
+```
+4. Configure fan mode or schedule mode:
+```json
+{ "commandName": "thermostat:setFanMode", "parameters": { "fanMode": "Auto" } }
+```
+```json
+{ "commandName": "thermostat:setScheduleMode", "parameters": { "scheduleMode": "Hold" } }
+```
+Always inspect `PropertyValues` on readback (`Error === null`). Never invoke `cp.scheduler:deleteAllEvents` without explicit user confirmation (`confirm: true` + `confirmCommand`).
+
+## 8. Backup & Restore (`controlSystem` Device, e.g. `52001`)
+
+1. Discover `controlSystem` device dynamically (`GET /cws/api/v2/Devices?UxCategories=cp.deviceUxCategory:controlSystem&IncludeCommands=true&IncludeProperties=true`), or call `ib_cws_read(preset="system_health")`.
+2. List existing backups (`POST /cws/api/v2/Devices/52001/Command`, Tier-0 read-only; also available via `ib_cws_read(preset="backups")`):
+```json
+{ "commandName": "cp.processorBackupRestore:beginConfigurationListRetrieval", "parameters": { "deployCode": "" } }
+```
+3. Trigger a new backup (`POST /cws/api/v2/Devices/52001/Command`, Tier-1 safe write with `waitForEvent: ["cp.types:operationStatusChanged"]`):
+```json
+{ "commandName": "cp.processorBackupRestore:beginBackupOperation", "parameters": { "operation": "backupConfiguration" } }
+```
+Valid `operation` values: `"backupLog"` (`0`), `"backupConfiguration"` (`1`), `"backupGoldenConfiguration"` (`2`).
+Confirm completion (`VerifiedStatus: Passed`) via a follow-up `beginConfigurationListRetrieval` (note: WSS event `cp.processorBackupRestore:configurationListChanged` requires `RegisteredWithMyCrestron: true`). Always use singular `/Command` (never `/Commands`, which silently returns `ServerVersionInfo`).
+4. **Restore a backup** (high-impact confirmation-gated — requires explicit user approval, `confirm: true`, and exact `confirmCommand`):
+```json
+{
+  "pid": "<processor-uuid>",
+  "method": "POST",
+  "path": "/cws/api/v2/Devices/52001/Command",
+  "command": "cp.processorBackupRestore:beginConfigurationRestore",
+  "confirm": true,
+  "confirmCommand": "cp.processorBackupRestore:beginConfigurationRestore",
+  "body": { "commandName": "cp.processorBackupRestore:beginConfigurationRestore", "parameters": { "deployCode": "", "configurationId": "<id>", "filename": "<exact-backup-filename>" } }
+}
+```
+> Restoring overwrites the active processor configuration and triggers a restart. Always verify the exact `configurationId` and `filename` from `configurationListChanged` first.
+
+## 9. System Health Readback (Single Tunnel Session)
+
+Use `ib_cws_read(preset="system_health")` to read `GET /cws/api/v2`, `controlSystem` read-only property groups (`cp.processorInformation*`, `cp.processorNetwork*`, `cp.processorSoftwareUpdate*`, sanitized non-secret `cp.userAccounts*`), and `cp.processorOperations:getAvailableLogs` over **one shared ConfigureProRelay tunnel session**. Secret-bearing keys (`password`, `pin`, `pincode`, `secret`, `token`, `authKey`, `privateKey`, `hash`, `salt`) are stripped before returning.

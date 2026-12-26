@@ -16,8 +16,8 @@ The MCP request queue automatically enforces:
 
 - Always read component state and current `revision` before mutating.
 - Supported path prefixes: `/api/...` (excluding `/api/auth/crestron-login`, `/api/auth/initialize`, `/api/auth/infinity-adm/handoff`, and any `/reveal` path).
-- Presets: `config_export`, `entities_export`, `lutron_overview` (default `/api/lutron/state` + `/api/lutron/commissioning/processors`; pass `includeDetails: true` for extra detail routes), and `ir_overview`.
-- Integration read routes are `/api/integrations/programming` and `/api/<integration>/state` (e.g. `/api/lutron/state`, `/api/dsc/state`, `/api/rainbird/state`, `/api/doorbird/state`, `/api/dahua/state`, `/api/hikvision/state`, `/api/powerview/state`, `/api/bond/state`, `/api/irthermostat/state`) — there is no monolithic `/api/integrations` route.
+- Presets: `config_export`, `entities_export`, `lutron_overview` (default `/api/lutron/state` + `/api/lutron/commissioning/processors`; pass `includeDetails: true` for extra detail routes), `ir_overview`, and `integrations_overview` (compact read-only state across all 11 integrations: Lutron, DSC, RainBird, DoorBird, Hikvision, Dahua, PowerView, Bond, IR, Native Shades, and discovered `mode.vacation` components; `summaryOnly: true` by default, capped at 3 vacation components).
+- Integration read routes are `/api/integrations/programming` and `/api/<integration>/state` (e.g. `/api/lutron/state`, `/api/dsc/state`, `/api/rainbird/state`, `/api/doorbird/state`, `/api/dahua/state`, `/api/hikvision/state`, `/api/powerview/state`, `/api/bond/state`, `/api/irthermostat/state`), `/api/native-shades/list`, and `/api/components/{id}/vacation` — there is no monolithic `/api/integrations` route.
 - When reading large exports (`/api/system/config/export`), pass `section=config|entities`, `offset`, and `limit` (or let auto-pagination iterate via `paginate`).
 
 ## Mutate Workflow (`ib_webdriver_mutate`)
@@ -98,6 +98,17 @@ Shared `BridgeDevices` API handler for Hunter Douglas PowerView and Bond Bridge:
 - **Key payload fields:** `remove`/`refresh` (`{ "bridgeId", "wait"? }`), `device/toggle` (`{ "bridgeId", "enabled" }`), `import` (`{ "bridgeId", "endpoints"? }` -> returns state + `createdControllerIds`), `unimport` (`{ "controllerId" }`).
 - **Errors:** `422` (`PowerViewProtocolException`, `bond_token_rejected`), `409` (`BridgeHomeSyncBlockedException` or disabled bridge).
 - **Caveat:** `command` (`{ "bridgeId", "endpointId", "command", "value"? }`) and `update-endpoint` (`{ "controllerId", "name"?, "shadeType"?, "closingDirection"? }`) are **local-only** (`route="proxy_lan"`), not in the Cloud proxy allowlist.
+
+### Local-Only vs Cloud-Allowlisted Summary
+
+| Integration | Cloud-allowlisted via `route="cloud"` | Local-only (`route="proxy_lan"` only) |
+|---|---|---|
+| **DSC** | `state`, `discovery`, `session/cooldown`, `session/overview`, `enable`, `disable`, `device/toggle`, `purge`, `discovery/{start,stop}`, `session/configure` | `/api/dsc/interrupts` |
+| **DoorBird** | `devices`, `status`, `state`, `discovery`, `discovered`, `staging`, `snapshot`, `connect`, `disconnect`, `enable`, `disable`, `device/toggle`, `purge`, `remove`, `provision`, `publish`, `assign*`, `unassign`, `trigger-relay`, `sip-{call,hangup}`, `recover-ip`, `scan`, `stop-scan`, `discovery/{start,stop}` | `turn-on-light`, `intercom-targets`, `/event` webhook |
+| **PowerView & Bond** | `state`, `discovery`, `discovery/{start,stop}`, `test-connection`, `connect`, `remove`, `enable`, `disable`, `device/toggle`, `refresh`, `import`, `unimport` | `command`, `update-endpoint` |
+| **RainBird, Hikvision, Dahua** | All listed `state`/`discovery` reads and management POST actions above | — |
+| **Vacation Mode** | `GET ""`, `catalog`; `POST deadline-preview`, `activate`, `disable`, `retry`, `{disable,include}/{lighting,climate}`; `PATCH end`; `PUT configuration/{climate,tile,lighting}` | — |
+| **Native Shades** | `GET list`; `POST inject`, `restore`, `remove` | — |
 
 ### Other `:4490` Surfaces (Quick Reference)
 

@@ -1,6 +1,6 @@
 ---
 name: crestron-home-engineering
-version: 1.2.0
+version: 1.3.0
 license: MIT
 compatibility: "Crestron Home OS 4.12+ (standalone API/DTO reference usable without InfinityBridge; live remote automation requires InfinityBridge Cloud MCP ?profile=home)."
 description: "Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes (rooms, devices, scenes, sequences, keypads), confirmation gates, and WebDriver :4490 logic-block commissioning. Use specifically for native Crestron Home programming/API work; for general fleet/project/console/SFTP ops use `infinitybridge-field-ops`."
@@ -40,8 +40,9 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 1. **Discover & pin target**: call `ib_fleet_read(scope="processors")` to confirm UUID, model (`CP4-R`/`MC4-R`), Home OS version (`>= 4.12.0`), and `ai_read_only` state. Bind with `ib_session_target(action="set", pid="<uuid>")` (unless pinned via `?pid=`/`?lock=1`).
 2. **Audit via direct Cloud CWS v2 (`route="cloud"`)**:
    - Fast health sweep (8 domains in 1 tunnel session, ~2.5s): `ib_cws_read(preset="audit", summaryOnly=true)`.
-   - Targeted presets: `device_capabilities`, `drivers` (optional `query`), `backups` (auto-discovers `controlSystem` device `52001`), `programming_summary`.
-   - WebDriver state (InfinityBridge Main `:4490`): `ib_webdriver_read` presets `config_export`, `entities_export`, `lutron_overview`, `ir_overview`.
+   - Single-tunnel control-system health (`ServerVersionInfo` + `processorInformation`/`Network`/`SoftwareUpdate`/sanitized `userAccounts` + `getAvailableLogs`): `ib_cws_read(preset="system_health")`.
+   - Targeted presets: `device_capabilities`, `drivers` (optional `query`), `backups` (auto-discovers `controlSystem` device), `programming_summary`.
+   - WebDriver state (InfinityBridge Main `:4490`): `ib_webdriver_read` presets `config_export`, `entities_export`, `lutron_overview`, `ir_overview`, `integrations_overview`.
 3. **Mutate & verify**:
    - Native Crestron Home config: `ib_cws_mutate` with optional `waitForEvent` (`waitEventTimeoutMs: 1000..30000`, server-side Cloud vault WSS `:49000` auth returning `eventAuthenticated: true|false` with zero credential/token leakage) and `readbackPath`. Always treat HTTP readback (`Error === null` + verified state) as authoritative.
    - Logic blocks, Organizer rooms, Lutron QSX, IR thermostats, `.ir` binaries: `ib_webdriver_mutate` with `expectedRevision`.
@@ -53,7 +54,8 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 
 ## References
 
+- [references/oobe-and-commissioning.md](references/oobe-and-commissioning.md) — Verified OOBE & initial commissioning contract (call order, exact endpoints/DTOs, `chdevice`/`clientdevice`, dealer info validation rules, and post-setup readbacks).
 - [references/cws-v2-wire-facts-and-domains.md](references/cws-v2-wire-facts-and-domains.md) — Direct Cloud CWS v2 transport, presets, verified OS `4.012.0194` wire facts & pitfalls, Domain A–F recipes, and error recovery.
-- [references/cws-v2-json-recipes.md](references/cws-v2-json-recipes.md) — Exact DTOs and end-to-end JSON request/response examples (rooms, device assignment, scenes, sequences, keypad buttons).
+- [references/cws-v2-json-recipes.md](references/cws-v2-json-recipes.md) — Exact DTOs and end-to-end JSON request/response examples (rooms, device assignment, scenes, sequences, keypad buttons, audio/media, climate, backup/restore, system health).
 - [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md) — `set_ai_read_only` + 24h sliding auto-relock, denylist architecture, all 17 confirmation-required commands, permanently forbidden commands, and Configure Pro handoff rules.
 - [references/home-webdriver-drivers-and-ops.md](references/home-webdriver-drivers-and-ops.md) — WebDriver `:4490` API & 9 Logic Blocks, Lutron/IR workflows, SFTP/FileOps protected paths, local driver refresh/swap lifecycle, and operational console (`409 ssh_password_expired`).

@@ -10,7 +10,8 @@ Reference for `ib_cws_read` and `ib_cws_mutate` on Crestron Home OS `4.12+` (val
 ### `ib_cws_read` Presets
 | Preset | Behavior |
 |---|---|
-| `audit` | Batch GET of 8 default CWS domains over **1 shared tunnel session**. Set `summaryOnly: true` to trim payloads. |
+| `audit` | Batch GET of 8 default CWS domains over **1 shared tunnel session**. Set `summaryOnly: true` to trim payloads. Supports optional `auditDomains` entries `system_info` and `logs`. |
+| `system_health` | Reads `GET /cws/api/v2`, `controlSystem` read-only property groups (`cp.processorInformation*`, `cp.processorNetwork*`, `cp.processorSoftwareUpdate*`, sanitized non-secret `cp.userAccounts*`), and `cp.processorOperations:getAvailableLogs` over **1 shared tunnel session**. |
 | `device_capabilities` | Lists devices with capability metadata (`deviceId`, `includeCommands`, `includeProperties`). |
 | `drivers` | Queries gateway `-6`: with `query` calls `cp.platformDriverController:getDrivers`; without `query` calls `getDriverMetadataFilterOptions`. |
 | `backups` | Auto-discovers `controlSystem` device (`UxCategories=cp.deviceUxCategory:controlSystem`, e.g. `52001`) and runs `cp.processorBackupRestore:beginConfigurationListRetrieval` with `{ deployCode: "" }`. |

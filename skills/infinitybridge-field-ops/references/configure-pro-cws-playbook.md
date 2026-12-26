@@ -8,7 +8,7 @@ Concise operational playbook for `ib_cws_read`, `ib_cws_mutate`, and desktop **C
 
 ## 1. Transport, Policy & Pitfalls
 
-1. **Direct Cloud transport (default):** `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `/api/tunnel/configure` (no Proxy GPUI required). Use `route="proxy_lan"` + `lanIp` only for LAN-only targets.
+1. **Direct Cloud transport (default):** `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `/api/tunnel/configure` (no Proxy GPUI required). Use `ib_cws_read(preset="system_health")` to read `ServerVersionInfo`, `controlSystem` property groups (`processorInformation`, `network`, `softwareUpdate`, sanitized non-secret `userAccounts`), and `getAvailableLogs` in one tunnel session. Use `route="proxy_lan"` + `lanIp` only for LAN-only targets.
 2. **Denylist policy (project must be effectively writable via `ib_projects_write(action="set_ai_read_only")`):**
    - Standard CWS v2 & ~560 extended `cp.*` commands run directly. `body` must be a JSON object, and `command` must match `body.CommandName` (`400 cws_command_mismatch` otherwise).
    - **17 confirmation-required commands** return `403 cws_confirmation_required` unless `confirm: true` + exact `confirmCommand`.

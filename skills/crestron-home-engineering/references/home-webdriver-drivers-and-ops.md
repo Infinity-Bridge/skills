@@ -13,7 +13,8 @@ Use `ib_webdriver_read` and `ib_webdriver_mutate` for InfinityBridge-managed int
   - Always sends `X-IB-Strict-Revision: 1` (even without a body) and injects `expectedRevision` into plain-object JSON bodies.
   - On HTTP `409`, re-read the resource, take the new revision, and retry — never force-overwrite.
   - Supports binary payloads via `bodyBase64` + `contentType` (e.g. `.ir` uploads).
-  - Never request `/reveal` endpoints (hard-denied).
+  - Never request `/reveal` endpoints (including `/api/organizations/provisioning-defaults/reveal` — permanently hard-denied for AI/MCP with `403`).
+  - For managed/child device SFTP or SSH sessions, pass optional `targetId` + `credentialMode: "org-chdevice"` so Cloud resolves the org `chdevice` vault credential server-side without ever exposing plaintext passwords (keeping `IBAdmin` as primary on the processor).
 
 ### 1.1 Create, Read, Update & Trigger Logic Blocks (`:4490`)
 
