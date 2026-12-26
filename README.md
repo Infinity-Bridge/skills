@@ -1,80 +1,198 @@
 # CrestronSkills
 
-Open collection of **AI Agent Skills** for Crestron engineering and field operations. Compatible with Claude Code, Codex CLI, OpenCode, Cursor, Antigravity, and any host implementing the [Agent Skills](https://agentskills.io) standard (`SKILL.md` + `references/` + `scripts/`).
+Open collection of **AI Agent Skills** for Crestron engineering and field operations. Compatible with **Claude Code**, **Codex CLI**, **OpenCode**, **Cursor**, **Antigravity**, and any client supporting the [Agent Skills](https://agentskills.io) standard (`SKILL.md` + `references/` + `scripts/`).
 
-> **Standalone without InfinityBridge:** The Crestron engineering skills — especially **`crestron-simplplus-simplsharp`** and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use InfinityBridge MCP.
+> **Standalone without InfinityBridge:** The Crestron engineering skills — especially **`crestron-simplplus-simplsharp`** and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use the InfinityBridge MCP server.
 
 ## Skill Catalog
 
 | Skill | Version | Works without InfinityBridge? | Requirements | Included CLI scripts (stdlib Python) |
 |---|---|---|---|---|
 | [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.1.0` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
-| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.2.0` | **Yes — local `.smw` authoring, editing, validation, compilation, error triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
-| [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.1.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, confirmation gates & WebDriver `:4490` architecture). *(Live remote commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
-| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.2.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + API key (`INFINITY_API_KEY`) + optional Proxy GPUI | — |
+| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.2.0` | **Yes — local `.smw`, compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
+| [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.1.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
+| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.2.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
 
-## Quick Install & Update
+---
+
+## Installation
 
 ### Option 1: Recommended (`npx skills`)
 
-Install all 4 skills into your agent(s):
+Installs each skill directory complete with `SKILL.md`, `references/*.md`, and `scripts/*.py`:
 
 ```bash
+# Install all 4 skills (auto-detects installed agents)
 npx skills add Infinity-Bridge/CrestronSkills
-```
 
-Install only the standalone SIMPL+ / SIMPL# and SIMPL Windows engineering skills (no InfinityBridge needed):
-
-```bash
+# Install only the standalone engineering skills (no InfinityBridge required)
 npx skills add Infinity-Bridge/CrestronSkills --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+
+# Target specific agent(s) explicitly
+npx skills add Infinity-Bridge/CrestronSkills --agent antigravity --agent opencode
+npx skills add Infinity-Bridge/CrestronSkills --agent claude-code --agent codex
 ```
 
-Update installed skills later:
+### Option 2: Direct GitHub Sync / No Node or Git (`sync_skills.py`)
 
+Stdlib-only Python **3.10+** updater that pulls directly from GitHub, verifies SHA-256 checksums, and removes orphaned files atomically:
+
+```powershell
+# Download the updater
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/CrestronSkills/main/scripts/sync_skills.py" -OutFile sync_skills.py
+
+# Install all skills into ~/.agents/skills (override destination with --target <dir>)
+python sync_skills.py
+
+# Install only standalone SIMPL engineering skills
+python sync_skills.py --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+
+# Pin an immutable release tag instead of main
+python sync_skills.py --ref v1.2.0 --tag
+```
+
+---
+
+## How to Use Each Skill
+
+AI agents automatically load the matching skill when your prompt touches its domain. Example workflows and prompts:
+
+### 1. `crestron-simplplus-simplsharp` *(100% standalone)*
+- **Best for:** creating new `.usp`/`.ush` SIMPL+ modules and CF 3.5 / `net472` SIMPL# `.clz` libraries **without Visual Studio 2008**.
+- **Direct CLI examples:**
+  ```powershell
+  python scripts/new_simplsharp_project.py --name Acme.Bridge --out .\Acme.Bridge --version 1.0.0.0 --with-usp
+  python scripts/build_simplsharp_clz.py --csproj .\Acme.Bridge\Acme.Bridge\Acme.Bridge.csproj --configuration Debug --out .\Acme.Bridge\dist
+  python scripts/build_simplplus.py .\Acme.Bridge\SIMPL\Acme.Bridge_Example_v1.0.usp --clz .\Acme.Bridge\dist\Acme.Bridge.clz
+  ```
+- **Example prompt:** *"Create a new SIMPL# CF 3.5 library with a matching SIMPL+ wrapper that parses JSON over TCP, compile it dual-target, and fix any SPlusCC or signing errors."*
+
+### 2. `crestron-simpl-engineering` *(local standalone + optional live `SIMPLAccess`)*
+- **Best for:** inspecting/editing `.smw` programs, managing `.umc`/`.cmc` libraries, headless compilation via `CmSmplLt.SmpWinLt`, `.lpz` artifact inspection, and closed-loop compile error triage. Pair with InfinityBridge MCP (`?profile=simpl`) for live signals, debugger watch, uploads, and `PROGLOAD`.
+- **Direct CLI examples:**
+  ```powershell
+  python scripts/smw_tool.py inspect .\MyProgram.smw
+  python scripts/smw_tool.py validate .\MyProgram.smw
+  python scripts/compile_simpl.py smw .\MyProgram.smw
+  python scripts/compile_simpl.py inspect-lpz .\MyProgram.lpz
+  ```
+- **Example prompts:**
+  - *(Local)* *"Validate `Main.smw`, add the new `.usp` module in a dedicated folder with `//__serial_reserved__` for unused serial inputs, compile it, and diagnose any warnings."*
+  - *(Live with MCP)* *"Check `IPT -P:2` and active signals on the lab CP3N, upload the new `.lpz` + `.zig` to slot 3 with `confirmLoad: true`, and run a 3s debugger watch."*
+
+### 3. `crestron-home-engineering` *(standalone reference + live commissioning via MCP)*
+- **Best for:** Crestron Home OS `4.12+` CWS v2 DTOs (Domains A–F), confirmation-gate rules, WebDriver `:4490` logic blocks wired to Crestron Home Sequences, and driver lifecycle.
+- **Example prompts:**
+  - *(Reference)* *"Draft the exact CWS v2 payload to create a room, assign a keypad, and configure button actions on Home OS 4.12+."*
+  - *(Live with MCP)* *"Audit the target CP4-R using `ib_cws_read(preset='audit', summaryOnly=true)`, then wire a toggle logic block to the Welcome sequence with `expectedRevision`."*
+
+### 4. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
+- **Best for:** safe day-to-day fleet and processor operations across the 17 MCP tools — projects, inventory, diagnostics, WebDriver/Lutron/IR thermostats (`.ir` sideload), protected SFTP/FileOps, SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
+- **Example prompt:** *"List online processors, bind the testing CP4-R as session target, check Lutron and IR overview, upload `tv.ir`, and verify with a readback."*
+
+---
+
+## Updating Skills
+
+### With `npx skills`
 ```bash
 npx skills update
 ```
 
-### Option 2: Direct GitHub Download / No Node or Git (`sync_skills.py`)
-
-If you are on a workstation without Node/Git (or want SHA-256-verified updates that remove orphaned files automatically), use the bundled stdlib updater pulling directly from GitHub:
-
-```powershell
-# Download the standalone updater
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/CrestronSkills/main/scripts/sync_skills.py" -OutFile sync_skills.py
-
-# Check for updates without modifying local files (exit 1 if outdated)
+### With `sync_skills.py`
+```bash
+# Check for drift without modifying files (exit 0 = up to date, exit 1 = outdated)
 python sync_skills.py --check
 
-# Install or update all skills from main (or pin a release with --ref v1.2.0 --tag)
+# Update all skills to latest main (removes orphaned files atomically)
 python sync_skills.py
 
-# Install only the standalone SIMPL engineering skills
-python sync_skills.py --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+# Update to a specific tagged release
+python sync_skills.py --ref v1.2.0 --tag
 ```
 
-## What Each Skill Covers
+---
 
-### `crestron-simplplus-simplsharp` *(100% standalone)*
-- Scaffolds CF 3.5 SIMPL# solutions (`.sln`, `.csproj`, `AssemblyInfo.cs`, optional `.usp` wrapper).
-- Compiles, metadata-patches, signs (`VerifyAssembly`), and packages deterministic 3-Series `.clz` libraries **without Visual Studio 2008**.
-- Compiles SIMPL+ (`.usp` → `.ush`) in a single dual-target (`series3 series4`) `SPlusCC.exe` pass and handles `SPlusCC` quirk exit code `116` safely.
-- Documents `.usp` ↔ `.clz` thread-safety, `_SKIP_` layout, CF 3.5 restrictions (no Roslyn IL, no `using` on `HMACSHA256`), and Series 4 `net472` patterns.
+## Configuring the InfinityBridge MCP Server
 
-### `crestron-simpl-engineering` *(local standalone + optional live SIMPLAccess)*
-- Inspects, validates, and deterministically edits SIMPL Windows `.smw` programs (`ObjTp` blocks, `Sm`/`Sg`/`Cm`, `//__serial_reserved__`).
-- Compiles `.usp` and `.smw` (via `CmSmplLt.SmpWinLt` COM x86 STA) and inspects `.lpz` artifacts (`boot.bt`, embedded `.sig`, `DeviceDBVersion`).
-- Provides a closed compile → log → fix triage loop for `SPlusCC`, `CmSmplLt`, `MSBuild`/signer, and `.lpz` errors.
-- Covers user symbol macros (`.umc`/`.cmc`) and `UserMacro`/`UsrSplus`/`UserDB` layouts.
-- When paired with InfinityBridge MCP (`?profile=simpl`), also drives live `SIMPLAccess` signals, `.sig`/`.zig` symbols, bounded WSS debugger watch, `.lpz`/`.cpz` upload, and `PROGLOAD`.
+Only needed for **`infinitybridge-field-ops`** and live processor workflows in **`crestron-home-engineering`** / **`crestron-simpl-engineering`**. You can also use the interactive setup wizard in InfinityBridge Cloud at **`https://infinity.homecontrol.cl/mcp-skills`** (`/<workspace>/mcp-skills`).
 
-### `crestron-home-engineering` *(reference standalone + live commissioning via MCP)*
-- Complete Crestron Home OS `4.12+` CWS v2 API & DTO reference across Domains A–F, verified `ProgramVersion` quirks, and WSS `:49000` event semantics.
-- Confirmation-gate & hard-deny policy guide for high-impact operations.
-- WebDriver `:4490` logic blocks, Lutron/IR workflows, SFTP/FileOps protected paths, and local driver lifecycle.
+### 1. Create & Export Your API Key
+Generate a Personal API Key (`ibk_...`) in your InfinityBridge Cloud organization settings and store it in the environment variable `INFINITY_API_KEY`. **Never hardcode keys in config files, chat messages, or Git.**
 
-### `infinitybridge-field-ops` *(requires InfinityBridge)*
-- Operating rules and exact tool contracts for the 17-tool InfinityBridge Cloud MCP (`/mcp`), optional URL scoping (`?profile=`, `?readonly=1`, `?pid=`, `?lock=1`), `projects.ai_read_only`, Proxy GPUI LAN operations, Lutron/IR thermostats, SFTP/FileOps, and operational console commands.
+### 2. Endpoint & Optional Query Scoping
+
+Base Streamable HTTP endpoint: **`https://infinity.homecontrol.cl/mcp`**
+
+| Query param | Values | Effect |
+|---|---|---|
+| `?profile=` | `all` *(default)* \| `home` \| `simpl` | Exposes `17`, `15`, or `11` tools |
+| `?readonly=` | `1`\|`true` | Exposes read-only tools only (`all`=`7`, `home`=`6`, `simpl`=`5`) |
+| `?pid=` | `<processorId>` | Sets default target processor for that connection |
+| `?lock=` | `1`\|`true` *(requires `pid`)* | Locks connection to `?pid=` (`403 target_locked` on cross-`pid` calls) |
+
+> **Per-project safety switch:** Each project in InfinityBridge Cloud has a `projects.ai_read_only` flag (on by default for `ibk_` AI clients). Read-only projects allow inspection everywhere and block mutations with `403 project_ai_read_only`.
+
+### 3. Client Configuration
+
+#### OpenCode (`opencode.json`)
+```json
+{
+  "mcp": {
+    "infinitybridge": {
+      "type": "remote",
+      "url": "https://infinity.homecontrol.cl/mcp",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer {env:INFINITY_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+#### Codex CLI (`~/.codex/config.toml`)
+```toml
+[mcp_servers.infinitybridge]
+url = "https://infinity.homecontrol.cl/mcp"
+bearer_token_env_var = "INFINITY_API_KEY"
+```
+
+#### Claude Code (CLI or `.mcp.json`)
+```bash
+claude mcp add --transport http infinitybridge "https://infinity.homecontrol.cl/mcp" --header "Authorization: Bearer ${INFINITY_API_KEY}"
+```
+```json
+{
+  "mcpServers": {
+    "infinitybridge": {
+      "type": "http",
+      "url": "https://infinity.homecontrol.cl/mcp",
+      "headers": {
+        "Authorization": "Bearer ${INFINITY_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+#### Antigravity (`~/.gemini/config/mcp_config.json`)
+```json
+{
+  "mcpServers": {
+    "infinitybridge": {
+      "serverUrl": "https://infinity.homecontrol.cl/mcp",
+      "headers": {
+        "Authorization": "Bearer ${INFINITY_API_KEY}"
+      }
+    }
+  }
+}
+```
+
+After reloading your client, verify connectivity by calling `ib_fleet_read(scope="session")`.
+
+---
 
 ## Prerequisites
 
@@ -94,7 +212,7 @@ CrestronSkills/
 ├── README.md
 ├── LICENSE
 ├── scripts/
-│   └── sync_skills.py            # Stdlib mirror updater (SHA-256 + orphan cleanup)
+│   └── sync_skills.py            # Stdlib GitHub updater (SHA-256 + orphan cleanup)
 └── skills/
     ├── crestron-simplplus-simplsharp/
     ├── crestron-simpl-engineering/
@@ -104,4 +222,4 @@ CrestronSkills/
 
 ## Versioning & Source of Truth
 
-This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all four skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and repository releases are published as immutable Git tags on GitHub.
+This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all four skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.
