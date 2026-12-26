@@ -32,7 +32,7 @@ Backed by `GET/POST /api/processors/{pid}/signals`.
 
 ## 2. Compiled Symbol Tables (`.sig` / `.zig`)
 
-Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&epoch=<connectionEpoch>` and parsed client-side with `sigFormat.ts`.
+Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&epoch=<connectionEpoch>` and parsed client-side by the Cloud `.sig` binary parser.
 
 - Fetches the matching `.sig` or `.zig` from `/programXX/` (1–10) via short-lived primary SFTP session (closed in `finally`).
 - MCP auto-resolves `connectionEpoch` from `/api/processors/{pid}/detail` when omitted, and auto-discovers the unique `.zig`/`.sig` basename in `/programXX/` when `symbolName` is omitted (still rejects absent/ambiguous results).
