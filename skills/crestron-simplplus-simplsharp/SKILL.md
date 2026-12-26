@@ -1,6 +1,6 @@
 ---
 name: crestron-simplplus-simplsharp
-version: 1.0.0
+version: 1.1.0
 license: MIT
 compatibility: "Standalone (no InfinityBridge required). Windows with Crestron SIMPL Windows / SPlusCC / .NET Framework 3.5 + Python 3.10+ (stdlib only)."
 description: "Create, structure, author, compile, sign, package, and validate Crestron SIMPL+ (.usp/.ush/.usl) modules and SIMPL# (.sln/.csproj/.clz) Compact Framework 3.5 / net472 libraries, with standalone Python CLI generators and builders."

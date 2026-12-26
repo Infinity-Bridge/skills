@@ -1,6 +1,6 @@
 ---
 name: crestron-simpl-engineering
-version: 1.1.0
+version: 1.2.0
 license: MIT
 compatibility: "Local .smw/.usp/.umc workflows are standalone (Windows + Crestron SIMPL Windows / SPlusCC / CmSmplLt + Python 3.10+ stdlib). Live SIMPLAccess ops optionally use InfinityBridge MCP (?profile=simpl)."
 description: "Author, edit, compile, validate, deploy, and debug Crestron SIMPL Windows programs (.smw), SIMPL+ modules (.usp/.ush), SIMPL# libraries (.clz), user symbol libraries (.umc/.cmc), and live SIMPLAccess processors via InfinityBridge MCP (?profile=simpl)."

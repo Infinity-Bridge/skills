@@ -75,7 +75,413 @@ Reference for `ib_cws_read` and `ib_cws_mutate` against Crestron Home OS `4.12+`
   ```
   Returns an operation UUID string.
 
-## 4. Domain A–F Quick Recipes
+## 4. End-to-End JSON Examples (Request + Response)
+
+> All IDs and names below (`52134`, `52042`, `52077`, `52090`, `61001`, `comp-7f3a1b9c`, `Living Room`) are illustrative placeholders. Envelope fields (`Result`, `Error`) match Crestron Home OS `4.12+` CWS v2 responses.
+
+### 4.1 Create Room (and Rename)
+
+Call `ib_cws_mutate` with `method: "POST"`, `path: "/cws/api/v2/Locations"`, `readbackPath: "/cws/api/v2/Locations"`.
+
+Request JSON:
+```json
+{
+  "Name": "Living Room",
+  "Category": "Room",
+  "HiddenFromEndUserUIs": false,
+  "VoiceControlEnabled": true
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": {
+    "Id": 52134,
+    "Name": "Living Room",
+    "Category": "Room",
+    "ChildLocationIds": null,
+    "HandlingFlags": [],
+    "HiddenFromEndUserUIs": false,
+    "VoiceControlEnabled": true,
+    "Commands": [],
+    "PropertyValues": {}
+  },
+  "Error": null
+}
+```
+
+Follow-up rename (`POST /cws/api/v2/Locations/52134/Command`):
+
+Request JSON:
+```json
+{
+  "commandName": "cp.locationConfiguration:setName",
+  "parameters": {
+    "name": "Great Room"
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+### 4.2 Assign Device to Room
+
+Call `ib_cws_mutate` with `method: "POST"`, `path: "/cws/api/v2/Devices/52042/Command"`, `command: "cp.deviceConfiguration:setLocation"`, `readbackPath: "/cws/api/v2/Devices/52042"`. Pass `"locationId": null` to move the device back to Unassigned.
+
+Request JSON:
+```json
+{
+  "commandName": "cp.deviceConfiguration:setLocation",
+  "parameters": {
+    "locationId": 52134
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+Readback JSON (`GET /cws/api/v2/Devices/52042`):
+```json
+{
+  "Id": 52042,
+  "Name": "Living Room Dimmer",
+  "Model": "HZ-DIMEX",
+  "UxCategory": "Light",
+  "LocationId": 52134,
+  "ParentDeviceId": 0
+}
+```
+
+### 4.3 Create & Edit Scene
+
+**Create scene** (`POST /cws/api/v2/Scenes`):
+
+Request JSON:
+```json
+{
+  "Name": "Evening",
+  "Type": "Light",
+  "DefaultLocation": 52134,
+  "VisibleInLocations": [52134],
+  "AddDevicesInLocation": false
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": {
+    "Id": 61001,
+    "Name": "Evening",
+    "Type": "Light",
+    "IsDeletable": true,
+    "DefaultLocation": 52134,
+    "VisibleInLocations": [52134],
+    "TargetCount": 0,
+    "Commands": [],
+    "PropertyValues": {}
+  },
+  "Error": null
+}
+```
+
+**Update scene targets** (`POST /cws/api/v2/Scenes/61001/Command`):
+
+Request JSON:
+```json
+{
+  "commandName": "cp.scene:updateSceneTargets",
+  "parameters": {
+    "targets": [
+      { "Id": 52042, "Type": "Light" }
+    ]
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+**Recall scene** (`POST /cws/api/v2/Scenes/61001/Command`):
+
+Request JSON:
+```json
+{
+  "commandName": "cp.scene:recallScene",
+  "parameters": {}
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+**Readback note** (`GET /cws/api/v2/Scenes`): returns `SceneListsDto`:
+```json
+{
+  "LightScenes": [
+    {
+      "Id": 61001,
+      "Name": "Evening",
+      "Type": "Light",
+      "DefaultLocation": 52134,
+      "VisibleInLocations": [52134],
+      "TargetCount": 1
+    }
+  ],
+  "ShadeScenes": [],
+  "ClimateScenes": [],
+  "MediaScenes": [],
+  "EntryScenes": [],
+  "SecurityScenes": []
+}
+```
+OS `4.12+` serializes each category as a JSON array (`List<SceneDto>`); older builds may serialize `Dictionary<int, SceneDto>`.
+
+### 4.4 Create & Edit Sequence (Programming Block)
+
+All sequence operations go through `POST /cws/api/v2/Programming/Command`.
+
+**Step 1 — Discover programmable entities with events:**
+
+Request JSON:
+```json
+{
+  "commandName": "cp.programming:getProgrammableEntitiesWithEvents",
+  "parameters": {
+    "locationId": 52134
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": [
+    {
+      "Id": 52090,
+      "ComponentId": "comp-7f3a1b9c",
+      "Name": "Hallway Motion Timer",
+      "LocationId": 52134,
+      "EntityType": "Device"
+    }
+  ],
+  "Error": null
+}
+```
+
+**Step 2 — Resolve programming block for an event** (always inspect the exact `eventInfo` and `trigger` shapes returned by `cp.programming:getProgrammableEvents` and `cp.programming:getSequenceOperations` first):
+
+Request JSON:
+```json
+{
+  "commandName": "cp.programming:getSequenceProgrammingBlock",
+  "parameters": {
+    "programmableEntity": { "Id": 52090, "EntityType": "Device" },
+    "eventInfo": { "Id": "timerElapsed" },
+    "trigger": "OnEvent"
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": {
+    "ProgrammingBlockId": "blk-9c4e2a10",
+    "Steps": []
+  },
+  "Error": null
+}
+```
+
+**Step 3 — Append a command step:**
+
+Request JSON:
+```json
+{
+  "commandName": "cp.programming:createSequenceCommandStep",
+  "parameters": {
+    "programmingBlockId": "blk-9c4e2a10",
+    "programmableEntity": { "Id": 52042, "EntityType": "Light" },
+    "operationId": "light:setLevel",
+    "operationArguments": { "level": 0 },
+    "position": 0
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": {
+    "StepId": "step-01",
+    "Position": 0
+  },
+  "Error": null
+}
+```
+
+**Step 4 — Run / verify sequence:**
+
+Request JSON:
+```json
+{
+  "commandName": "cp.programming:runSequence",
+  "parameters": {
+    "programmingBlockId": "blk-9c4e2a10"
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+Verify stored steps with `cp.programming:getSequenceProgrammingBlockById` (`{ "programmingBlockId": "blk-9c4e2a10" }`).
+
+### 4.5 Configure Keypad Buttons
+
+Crestron Home exposes **two complementary surfaces** for keypads. Exact button identifiers, modes, and `cp.keypadConfiguration*` descriptors vary by keypad model (Horizon, Cameo, Palladiom, etc.), so **always inspect the device first**.
+
+**Step 1 — Inspect keypad capabilities & exact commands** (`GET /cws/api/v2/Devices/52077?IncludeCommands=true&IncludeProperties=true`):
+
+Response JSON (abbreviated `200 OK`):
+```json
+{
+  "Id": 52077,
+  "Name": "Entry Keypad",
+  "Model": "HZ-KPCN",
+  "UxCategory": "Keypad",
+  "LocationId": 52134,
+  "Commands": [
+    { "Name": "cp.keypadConfiguration:setButtonAction" }
+  ],
+  "PropertyValues": {}
+}
+```
+
+**Step 2 — Inspect & configure button programming mode / actions** (`POST /cws/api/v2/Programming/Command`):
+
+Read available modes (`getAvailableModes`), current mode (`getMode`), and action items (`getModeActionItems`):
+```json
+{
+  "commandName": "cp.programming:getModeActionItems",
+  "parameters": {
+    "programmableEntity": {
+      "Id": 52077,
+      "ComponentId": "button-1",
+      "EntityType": "Button"
+    }
+  }
+}
+```
+
+Set button mode (`cp.programming:setMode`) and attach an action item (`cp.programming:addModeActionItem`), using exact identifiers returned by `getAvailableModes` and `getModeAvailableActionItems`:
+
+Request JSON (`setMode`):
+```json
+{
+  "commandName": "cp.programming:setMode",
+  "parameters": {
+    "programmableEntity": {
+      "Id": 52077,
+      "ComponentId": "button-1",
+      "EntityType": "Button"
+    },
+    "mode": "SceneToggle"
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+Request JSON (`addModeActionItem`):
+```json
+{
+  "commandName": "cp.programming:addModeActionItem",
+  "parameters": {
+    "programmableEntity": {
+      "Id": 52077,
+      "ComponentId": "button-1",
+      "EntityType": "Button"
+    },
+    "actionItem": {
+      "Id": 61001,
+      "EntityType": "Scene"
+    }
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+Read back with `cp.programming:getModeActionItems` to confirm the stored binding.
+
+**Step 3 — Hardware-level keypad configuration** (`POST /cws/api/v2/Devices/52077/Command`):
+
+Execute the model-specific `cp.keypadConfiguration:*` command discovered in Step 1 (e.g. button behavior, LED feedback, or backlight settings):
+
+Request JSON:
+```json
+{
+  "commandName": "cp.keypadConfiguration:setButtonAction",
+  "parameters": {
+    "buttonId": 1,
+    "action": "RecallScene"
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "Result": null,
+  "Error": null
+}
+```
+
+> `cp.processorKeypadEngravingOrdering:submitOrder` is permanently forbidden via MCP. Always verify keypad parameter names against Step 1's `Commands` metadata before mutating.
+
+## 5. Domain A–F Quick Recipes
 
 | Domain | Read / Audit | Common Mutations |
 |---|---|---|
@@ -86,7 +492,7 @@ Reference for `ib_cws_read` and `ib_cws_mutate` against Crestron Home OS `4.12+`
 | **E. Climate / HVAC** | `GET /cws/api/v2/Devices?UxCategories=Thermostat` | `thermostat:{setHeatSetpoint,setCoolSetpoint,setAutoSetpoint,setMode,setScheduleMode,setFanMode,setFanSpeed}`, `cp.thermostatDeviceConfiguration:*` |
 | **F. Programming, Scenes & Extended `cp.*`** | `GET /cws/api/v2/Groups`, `GET /cws/api/v2/Scenes`, `GET /cws/api/v2/QuickActions`, `GET /cws/api/v2/Programming` | `cp.group:{setGroupName,addMember,removeMember}`, `cp.scene:{recallScene,setName,updateSceneTargets}`, `cp.variables:*`, `cp.programming:createSequenceCommandStep`, `runSequence`, plus `cp.keypadConfiguration*`, `cp.light*`, `cp.shade*`, `cp.daliGroup*`, `cp.power*`, `cp.camera*`, `cp.security*`, `cp.ioPorts*`, `cp.pool*`, `cp.bacnet*`, `cp.lutron*`, `cp.meetingSpace*` |
 
-## 5. Error & Recovery Table
+## 6. Error & Recovery Table
 
 | Error / Symptom | Meaning | Action |
 |---|---|---|

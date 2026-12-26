@@ -1,7 +1,7 @@
 ---
 name: infinitybridge-field-ops
 description: Operate InfinityBridge Crestron Home and SIMPL processors safely via 17 consolidated MCP tools, Cloud proxy, SSH operational console, and local InfinityBridge Proxy GPUI. Covers fleet/project reads, diagnostics, WebDriver/Lutron/IR thermostats, protected SFTP/FileOps, SIMPLAccess signals/debugger/programs, PROGRESET/PROGLOAD/REBOOT, local driver deploy, and CWS v2 workflows.
-version: 1.1.0
+version: 1.2.0
 license: MIT
 compatibility: "Requires InfinityBridge Cloud MCP (/mcp) + INFINITY_API_KEY; optional InfinityBridge Proxy GPUI for LAN-only discovery/sideload."
 ---
@@ -72,7 +72,7 @@ Read only the reference relevant to your current task:
 
 - [references/projects-and-onboarding.md](references/projects-and-onboarding.md) — projects, processor discovery, onboarding checks, and sanitized config export.
 - [references/local-driver-install-and-dev-deploy.md](references/local-driver-install-and-dev-deploy.md) — official Cloud updates vs local `.pkg` sideloading for lab/testing processors (and release admission rules).
-- [references/webdriver-integrations.md](references/webdriver-integrations.md) — WebDriver `:4490` API patterns, pagination anti-413, `X-IB-Strict-Revision: 1`, and HTTP `400`/`409` handling.
+- [references/webdriver-integrations.md](references/webdriver-integrations.md) — WebDriver `:4490` API patterns, pagination anti-413, `X-IB-Strict-Revision: 1`, HTTP `400`/`409` handling, and integrations catalog (Organizer, DSC, RainBird, DoorBird, Hikvision/Dahua, PowerView/Bond, Vacation Mode, Native Shades, Hardware Aliases).
 - [references/configure-pro-cws-playbook.md](references/configure-pro-cws-playbook.md) — Crestron Home CWS v2 catalog, tiering, version gate, and Configure Pro degradation guidance.
 - [references/lutron-integration.md](references/lutron-integration.md) — Lutron HomeWorks QSX integration (`state`, `commissioning/processors`, optional `includeDetails` routes).
 - [references/ir-thermostats-and-files.md](references/ir-thermostats-and-files.md) — `.ir` sideload/inspect/replace, thermostat CRUD + Organizer room assignment via `ib_webdriver_mutate`, and `ib_files_read`/`ib_files_write` SFTP workflows.

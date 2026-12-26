@@ -16,7 +16,7 @@ Instead of allowlisting individual endpoints, ~700 `cp.*` and `thermostat:*` com
 
 ## 3. Confirmation-Required Commands (17 Total)
 
-Authoritative source: `CWS_CONFIRMATION_REQUIRED` in `cloud/packages/mcp/schemas/cws-v2/tiers.ts`. Calling any of these without `confirm: true` and an exact `confirmCommand` returns `403 cws_confirmation_required` with `requiredConfirmCommand`.
+Authoritative source: InfinityBridge Cloud's server-side CWS policy catalog (`CWS_CONFIRMATION_REQUIRED`). Calling any of these without `confirm: true` and an exact `confirmCommand` returns `403 cws_confirmation_required` with `requiredConfirmCommand`.
 
 | Command Key | Category | Pre-Execution Checklist |
 |---|---|---|

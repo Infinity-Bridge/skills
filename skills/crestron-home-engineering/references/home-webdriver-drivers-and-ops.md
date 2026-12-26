@@ -15,6 +15,126 @@ Use `ib_webdriver_read` and `ib_webdriver_mutate` for InfinityBridge-managed int
   - Supports binary payloads via `bodyBase64` + `contentType` (e.g. `.ir` uploads).
   - Never request `/reveal` endpoints (hard-denied).
 
+### 1.1 Create, Read, Update & Trigger Logic Blocks (`:4490`)
+
+> Contracts verified against `Router.cs`, `LogicComponentBase.cs`, `LogicSignalConfiguration.cs`, `LogicToggleComponent.cs`, and `LogicTimerConfiguration.cs`. IDs (`comp-7f3a1b9c`) are illustrative placeholders.
+
+**Create a logic block** (`POST /api/components` via `ib_webdriver_mutate`; `sourceAreaName` is rejected on this endpoint):
+
+Request JSON:
+```json
+{
+  "name": "Hallway Motion Timer",
+  "type": "logic.timer",
+  "initialConfig": {
+    "schemaVersion": 1,
+    "name": "Hallway Motion Timer",
+    "durationSeconds": 180,
+    "isRepeated": false
+  }
+}
+```
+
+Response JSON (`201 Created`):
+```json
+{
+  "controllerId": "comp-7f3a1b9c"
+}
+```
+
+**Read configuration** (`GET /api/components/comp-7f3a1b9c/configuration` via `ib_webdriver_read`):
+
+Response JSON (`200 OK`):
+```json
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "name": "Hallway Motion Timer",
+  "durationSeconds": 180,
+  "isRepeated": false
+}
+```
+> For `tile.custom` and `control.autoofftoggle`, both `GET` and `PUT` wrap the payload as `{ "component": { ... }, "processorUtc": "..." }`.
+
+**Update configuration with strict optimistic concurrency** (`PUT /api/components/comp-7f3a1b9c/configuration` via `ib_webdriver_mutate`):
+
+`ib_webdriver_mutate` automatically sends `X-IB-Strict-Revision: 1` and injects `expectedRevision` into plain-object JSON bodies. Both `{ "configuration": { ... }, "expectedRevision": 0 }` and flat config fields with `"expectedRevision": 0` are accepted; `signalNames` allows at most `64` entries with keys `<= 64` chars and values `<= 80` chars.
+
+Request JSON:
+```json
+{
+  "expectedRevision": 0,
+  "configuration": {
+    "schemaVersion": 1,
+    "name": "Hallway Motion Timer",
+    "durationSeconds": 300,
+    "isRepeated": false,
+    "signalNames": {
+      "timerElapsed": "Auto-Off Elapsed"
+    }
+  }
+}
+```
+
+Response JSON (`200 OK`):
+```json
+{
+  "saved": true,
+  "revision": 1,
+  "configuration": {
+    "schemaVersion": 1,
+    "revision": 1,
+    "name": "Hallway Motion Timer",
+    "durationSeconds": 300,
+    "isRepeated": false,
+    "signalNames": {
+      "timerElapsed": "Auto-Off Elapsed"
+    }
+  }
+}
+```
+
+Conflict response (`409 Conflict`):
+```json
+{
+  "error": "Configuration revision mismatch. Please reload."
+}
+```
+(Missing or negative `expectedRevision` under `X-IB-Strict-Revision: 1` returns `409` with `"Configuration expectedRevision is required."`.)
+
+Validation error (`400 Bad Request`):
+```json
+{
+  "error": "Signal names must be at most 80 characters."
+}
+```
+
+**Execute runtime command** (`POST /api/components/comp-7f3a1b9c/command` via `ib_webdriver_mutate`):
+
+Request JSON:
+```json
+{
+  "command": "startTimer"
+}
+```
+For `logic.toggle`, use `"toggleInput"`, `"setInput"`, or `"resetInput"`. Note that `PUT /configuration` on `logic.toggle` preserves the live `isOn` state and only updates configuration fields (`name`, `signalNames`).
+
+**Delete logic block** (`DELETE /api/components/comp-7f3a1b9c`).
+
+#### All 9 Logic Block Types (`type`)
+
+| `type` | Key Config Fields (`schemaVersion: 1`) | Runtime Commands |
+|---|---|---|
+| `logic.and` | `name`, `signalNames` | `resetAll`, `setInput0..15`, `resetInput0..15`, `toggleInput0..15` |
+| `logic.or` | `name`, `signalNames` | `resetAll`, `setInput0..15`, `resetInput0..15`, `toggleInput0..15` |
+| `logic.xor` | `name`, `signalNames` | `resetAll`, `setInput0..15`, `resetInput0..15`, `toggleInput0..15` |
+| `logic.counter` | `name`, `signalNames`, count/output settings | `count`, `decrement`, `resetCounter`, `setCount` |
+| `logic.interlock` | `name`, `signalNames`, output settings | selection/reset commands |
+| `logic.toggle` | `name`, `signalNames`, `isOn` (live state preserved on `PUT`) | `toggleInput`, `setInput`, `resetInput` |
+| `logic.timer` | `name`, `signalNames`, `durationSeconds` (`1..86400`, default `60`), `isRepeated` | `startTimer`, `resetTimer`, `stopTimer`, `toggleTimer` |
+| `logic.oscillator` | `name`, `signalNames`, timing settings | start/stop commands |
+| `logic.runontimer` | `name`, `signalNames`, run-on duration settings | trigger/cancel commands |
+
 ## 2. Wiring InfinityBridge Main's 9 Logic Blocks into Crestron Home Sequences
 
 Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:

@@ -8,10 +8,10 @@ Open collection of **AI Agent Skills** for Crestron engineering and field operat
 
 | Skill | Version | Works without InfinityBridge? | Requirements | Included CLI scripts (stdlib Python) |
 |---|---|---|---|---|
-| [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.0.0` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
-| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.1.0` | **Yes — local `.smw` authoring, editing, validation, compilation, error triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
-| [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.0.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, confirmation gates & WebDriver `:4490` architecture). *(Live remote commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
-| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.1.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + API key (`INFINITY_API_KEY`) + optional Proxy GPUI | — |
+| [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.1.0` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
+| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.2.0` | **Yes — local `.smw` authoring, editing, validation, compilation, error triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
+| [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.1.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, confirmation gates & WebDriver `:4490` architecture). *(Live remote commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
+| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.2.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + API key (`INFINITY_API_KEY`) + optional Proxy GPUI | — |
 
 ## Quick Install & Update
 

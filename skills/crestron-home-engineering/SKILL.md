@@ -1,6 +1,6 @@
 ---
 name: crestron-home-engineering
-version: 1.0.0
+version: 1.1.0
 license: MIT
 compatibility: "Crestron Home OS 4.12+ (standalone API/DTO reference usable without InfinityBridge; live remote automation requires InfinityBridge Cloud MCP ?profile=home)."
 description: "Configure, audit, automate, and troubleshoot Crestron Home OS (4.12+) processors via InfinityBridge Cloud MCP (?profile=home) using direct Cloud CWS v2 (ib_cws_read, ib_cws_mutate), WebDriver :4490, SFTP/FileOps, local driver deploy, and operational console without Configure Pro or Proxy GPUI."
@@ -53,6 +53,6 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 
 ## References
 
-- [references/cws-v2-api-and-dtos.md](references/cws-v2-api-and-dtos.md) — Direct Cloud CWS v2 transport, presets, verified OS `4.012.0194` wire facts & pitfalls, exact DTOs, Domain A–F recipes, and WSS `:49000` event caveats.
+- [references/cws-v2-api-and-dtos.md](references/cws-v2-api-and-dtos.md) — Direct Cloud CWS v2 transport, presets, verified OS `4.012.0194` wire facts & pitfalls, exact DTOs, end-to-end JSON request/response examples (rooms, device assignment, scenes, sequences, keypad buttons), Domain A–F recipes, and WSS `:49000` event caveats.
 - [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md) — `projects.ai_read_only` model, denylist architecture, all 17 confirmation-required commands, permanently forbidden commands, and Configure Pro handoff rules.
-- [references/home-webdriver-drivers-and-ops.md](references/home-webdriver-drivers-and-ops.md) — WebDriver `:4490` API & 9 Logic Blocks wired to Crestron Home Sequences, Lutron/IR workflows, SFTP/FileOps protected paths, local driver refresh/swap lifecycle, and operational console (`409 ssh_password_expired`).
+- [references/home-webdriver-drivers-and-ops.md](references/home-webdriver-drivers-and-ops.md) — WebDriver `:4490` API & 9 Logic Blocks (with create/read/update/strict-revision JSON examples and Sequence wiring), Lutron/IR workflows, SFTP/FileOps protected paths, local driver refresh/swap lifecycle, and operational console (`409 ssh_password_expired`).

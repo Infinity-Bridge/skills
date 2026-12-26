@@ -3,7 +3,7 @@
 Use this playbook whenever reading, auditing, or safely mutating Crestron Home OS (`4.12.x`) via CWS v2 (`ib_cws_read`, `ib_cws_mutate`) or degrading to desktop **Configure Pro** (`ib_configure_pro_open`).
 
 Source catalog: `crestron/docs/CWS-V2-CONFIGURE-PRO-CATALOG.md`  
-Zod v4 schemas: `cloud/packages/mcp/schemas/cws-v2/` (`4.12.x`, validated live on `CP4-R` testing and `MC4-R` showroom running `ProgramVersion: "4.012.0194"`).
+Zod v4 schemas: InfinityBridge Cloud's CWS v2 Zod v4 schema pack (`4.12.x`, validated live on `CP4-R` testing and `MC4-R` showroom running `ProgramVersion: "4.012.0194"`).
 
 ---
 

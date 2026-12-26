@@ -31,3 +31,76 @@ The MCP `processor-queue.ts` automatically enforces:
    - **`400` (`invalid_field`)**: fix field type/schema mismatch and re-send once.
    - **`409`**: revision conflict — re-read the component, merge intended changes cleanly, and retry with the latest `revision`.
    - **`403`**: denied by `projects.ai_read_only = true` (`403 project_ai_read_only`), `?lock=1` mismatch (`403 target_locked`), or hard-deny rule.
+
+## Integrations Catalog (`:4490`)
+
+> Route allowlists below reflect Cloud proxy admission (`processorHomeHttpAdmission.ts`). Endpoints marked **local-only** exist on `:4490` via `route="proxy_lan"` but are not forwarded through the Cloud proxy.
+
+For dedicated guides, see [lutron-integration.md](lutron-integration.md) (Lutron HomeWorks QSX), [ir-thermostats-and-files.md](ir-thermostats-and-files.md) (`.ir` files & IR thermostats), and `crestron-home-engineering` (`references/home-webdriver-drivers-and-ops.md` for the 9 Logic Blocks).
+
+### Organizer (`/api/organizer*`)
+
+- **Reads:** `GET /api/organizer` (full inventory), `GET /api/organizer/locations` (rooms & levels), `GET /api/organizer/components/{controllerId}/assignment?roomId=<posInt>` (assignment preview).
+- **Writes:**
+  - `POST /api/organizer/locations` — create a room (`{ "kind": "room", "name": "Office", "levelId": 10 }`) or level (`{ "kind": "level", "name": "Second Floor", "roomIds": [52134] }`).
+  - `POST /api/organizer/move` — move native/driver devices (`{ "destinationRoomId": 52134, "devices": [{ "id": 52042, "expectedRoomId": 52100, "identity": "<44-char-identity-hash>" }] }`); reconciles Crestron rooms after move.
+  - `POST /api/organizer/components/{controllerId}/assignment` — assign a component to a room (`{ "roomId": 52134 }`).
+
+### DSC Neo / PowerSeries (`/api/dsc/*`)
+
+- **Reads:** `GET /api/dsc/state`, `/api/dsc/discovery`, `/api/dsc/session/cooldown`, `/api/dsc/session/overview?panelIp=<ip>&refresh=true|false`.
+- **Writes (Cloud-allowlisted):** `POST /api/dsc/{enable,disable,device/toggle,purge,discovery/start,discovery/stop,session/overview,session/configure}`.
+- **Key payload fields:** `panelIp`, `commPassword`, `timeout` (`3000..60000` ms), `partitionNames`, `zoneNames`. For `session/configure`: `session` (`1..4`), `targetIp`, `tcpPort` (`1..65535`), `udpPort?`, `account?`, `expectedSessionRevision`, `confirmReplaceDestination`.
+- **Caveat:** `/api/dsc/interrupts` is **local-only** (not in the Cloud proxy allowlist).
+
+### RainBird (`/api/rainbird/*`)
+
+- **Reads:** `GET /api/rainbird/state`, `/api/rainbird/discovery`, `/api/rainbird/diag`.
+- **Writes (Cloud-allowlisted):** `POST /api/rainbird/{connect,remove,enable,disable,device/toggle,purge,recover,assign,unassign,zone/start,stop,raindelay,zone/rename,pause,resume,settings,program/run,diag,discovery/start,discovery/stop}`.
+- **Key payload fields:**
+  - `connect`: `deviceId?`/`id?`, `name`, `host`/`ip`, `password`/`devicePassword`.
+  - `assign`: `deviceId`, `zone`, `name?`, `roomName?`; `unassign`: `controllerId`.
+  - `zone/start`: `deviceId`, `zone` (`>= 1`), `minutes` (`1..240`); `stop`: `deviceId`.
+  - `raindelay`: `deviceId`, `days` (`0..14`).
+  - `zone/rename`: `deviceId`, `zone`, `name?`, `roomName?`.
+  - `pause`: `deviceId`, `minutes` (`1..1440`), `zones?: number[]`; `resume`: `deviceId`.
+  - `settings`: `deviceId`, `waterBudget`/`waterBudgetPercent` (`0..200`), `exposeValvesInRooms?: boolean`.
+  - `program/run`: `deviceId`, `program`; `recover`: `deviceId` -> `{"recovering":true}`.
+
+### DoorBird (`/api/doorbird/*`)
+
+- **Reads:** `GET /api/doorbird/{devices,status,state,discovery,discovered,staging?device=<id>,snapshot?device=<id>&deviceId=<id>&t=<ts>}`.
+- **Writes (Cloud-allowlisted):** `POST /api/doorbird/{connect,disconnect,enable,disable,device/toggle,purge,remove,provision,publish,assign-relay,assign,assign-sensor,unassign,trigger-relay,sip-call,sip-hangup,recover-ip,scan,stop-scan,discovery/start,discovery/stop}`.
+- **Key payload fields:**
+  - `connect`: `deviceId?`/`id?`, `name`, `ip`, `port` (default `80`), `user`, `password`, `adminUser?`, `adminPassword?`, `sipTarget?`, `sipTargetIps?`, `buttonSipTargets?`, `prioritizeApp?`.
+  - `assign` / `assign-relay` / `assign-sensor`: `deviceId`, `kind`/`resourceType`, `endpoint`/`resourceId`/`relayId`, `name?`, `componentType` (e.g. `"native.gate"`), `uxCategory?`, `feedbackMode?`, `accessInterrupt?`, `roomName?`; `unassign`: `controllerId`.
+  - `trigger-relay`: `deviceId`, `relayId` (default `"1"`).
+  - `scan`: `timeoutMs` (default `60000`).
+- **Caveat:** `turn-on-light`, `intercom-targets`, and the `/event` webhook are **local-only** (not in the Cloud proxy allowlist).
+
+### Hikvision & Dahua CCTV (`/api/hikvision/*`, `/api/dahua/*`)
+
+Identical route surface for both vendors:
+
+- **Reads:** `GET /api/{hikvision|dahua}/state`, `/api/{hikvision|dahua}/discovery`.
+- **Writes (Cloud-allowlisted):** `POST /api/{hikvision|dahua}/{connect,remove,enable,disable,device/toggle,purge,recover,assign,unassign,discovery/start,discovery/stop}`.
+- **`connect` payload differences:**
+  - **Hikvision:** `{ "deviceId"?, "name", "host", "scheme"?: "http"|"https", "port"?, "username", "password" }`
+  - **Dahua:** `{ "deviceId"?, "name", "host", "httpPort"?: 80, "tcpPort"?: 5000, "username", "password", "eventMode"?: "httpEvents" }`
+- **Shared ops:** `assign` (`{ "deviceId", "channelId": 1, "eventType", "name"?, "roomName"? }`, `channelId > 0`, exposes camera event sensor as a Crestron Home child), `unassign` (`{ "controllerId" }`), `recover` (`{ "deviceId" }` -> async MAC-based IP recovery returning `{"recovering":true}`).
+
+### PowerView & Bond (`/api/powerview/*`, `/api/bond/*`)
+
+Shared `BridgeDevices` API handler for Hunter Douglas PowerView and Bond Bridge:
+
+- **Reads:** `GET /api/{powerview|bond}/state`, `/api/{powerview|bond}/discovery`.
+- **Writes (Cloud-allowlisted):** `POST /api/{powerview|bond}/{discovery/start,discovery/stop,test-connection,connect,remove,enable,disable,device/toggle,refresh,import,unimport}`.
+- **Key payload fields:** `remove`/`refresh` (`{ "bridgeId", "wait"? }`), `device/toggle` (`{ "bridgeId", "enabled" }`), `import` (`{ "bridgeId", "endpoints"? }` -> returns state + `createdControllerIds`), `unimport` (`{ "controllerId" }`).
+- **Errors:** `422` (`PowerViewProtocolException`, `bond_token_rejected`), `409` (`BridgeHomeSyncBlockedException` or disabled bridge).
+- **Caveat:** `command` (`{ "bridgeId", "endpointId", "command", "value"? }`) and `update-endpoint` (`{ "controllerId", "name"?, "shadeType"?, "closingDirection"? }`) are **local-only** (`route="proxy_lan"`), not in the Cloud proxy allowlist.
+
+### Other `:4490` Surfaces (Quick Reference)
+
+- **Vacation Mode:** `GET /api/components/{id}/vacation[|/catalog]`, `POST .../vacation/{deadline-preview,activate,disable,retry,disable/lighting,disable/climate,include/lighting,include/climate}`, `PATCH .../vacation/end`, `PUT .../vacation/configuration/{climate,tile,lighting}`.
+- **Native Shades:** `GET /api/native-shades/list`, `POST /api/native-shades/{inject,restore,remove}`.
+- **Hardware Aliases:** `GET|PUT|DELETE /api/hardware/aliases[/{id}]`.
