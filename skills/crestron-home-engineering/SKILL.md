@@ -1,9 +1,9 @@
 ---
 name: crestron-home-engineering
-version: 1.1.0
+version: 1.2.0
 license: MIT
 compatibility: "Crestron Home OS 4.12+ (standalone API/DTO reference usable without InfinityBridge; live remote automation requires InfinityBridge Cloud MCP ?profile=home)."
-description: "Configure, audit, automate, and troubleshoot Crestron Home OS (4.12+) processors via InfinityBridge Cloud MCP (?profile=home) using direct Cloud CWS v2 (ib_cws_read, ib_cws_mutate), WebDriver :4490, SFTP/FileOps, local driver deploy, and operational console without Configure Pro or Proxy GPUI."
+description: "Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes (rooms, devices, scenes, sequences, keypads), confirmation gates, and WebDriver :4490 logic-block commissioning. Use specifically for native Crestron Home programming/API work; for general fleet/project/console/SFTP ops use `infinitybridge-field-ops`."
 ---
 
 # Crestron Home Engineering
@@ -25,12 +25,12 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 ## Core Safety & Access Rules
 
 1. **Credentials from env/DPAPI only**: resolve `ibk_` API keys from `INFINITY_API_KEY` or `%USERPROFILE%\.infinitybridge\agent-api-key.dpapi`. Never print, log, or commit keys, passwords, or `Crestron-RestAPI-AuthKey` values.
-2. **Single per-project `projects.ai_read_only` flag** (default `true`, **AI clients only**):
-   - Applies strictly to `ibk_` API-key / MCP / Proxy AI clients (enforced across `/mcp`, direct REST writes `/console`, `/signals`, `/simpl-snapshot`, `/targets`, `/sftp`, `/file-operations`, and Proxy GPUI; human Cloud UI sessions are unaffected).
-   - `true`: allows all reads (`ib_fleet_read`, `ib_webdriver_read`, direct CWS reads, SFTP reads, safe console) and blocks mutations with `403 project_ai_read_only`.
-   - `false`: enables direct writes, driver deploys, operational console commands (`ib_console_write`), and CWS v2 mutations with zero HITL modals or timed leases (Proxy Kill Switch still halts everything). See Cloud's **`/<workspace>/mcp-skills`** page for client setup and skill downloads.
+2. **Project AI write lock with 24h sliding auto-relock (`ib_projects_write(action="set_ai_read_only")`)** (AI clients only; human Cloud UI unaffected):
+   - Effective read-only: `ai_read_only || ai_writable_until IS NULL || ai_writable_until <= NOW()`.
+   - When read-only: all reads (`ib_cws_read`, `ib_webdriver_read`, `ib_files_read`, safe console) work; mutations fail with `403 project_ai_read_only`.
+   - Unlocking (`aiReadOnly: false`) requires `owner`/`admin` + exact `confirmProjectName` + optional `durationHours` (`1..24`, default `24`). Successful MCP writes slide the window forward by 24h automatically.
 3. **Direct Cloud transport default**: `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `ConfigureProRelay` (`/api/tunnel/configure`) with **zero Proxy GPUI required**. Pass `route="proxy_lan"` + `lanIp` only for LAN-only targets not reachable via Cloud relay.
-4. **Denylist policy & confirmations**: standard CWS v2 edits (~700 `cp.*` commands) run directly when `ai_read_only=false`. **17 high-impact commands** (OS/firmware updates, `removeDevice`, restore, network/deploy, HomeKit/Voice, bulk delete, reboot) require explicit `confirm: true` + exact `confirmCommand`. **4 categories** (`beginFactoryReset`, non-GET `cp.userAccounts:*`, `updateWebAuthenticationToken`, `submitOrder`) are permanently hard-denied. See [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md).
+4. **Denylist policy & confirmations**: standard CWS v2 edits (~700 `cp.*` commands) run directly when writable. `body` must be a JSON object and `command` must match `body.CommandName` (case-insensitive). **17 high-impact commands** require explicit `confirm: true` + exact `confirmCommand`. **4 categories** are permanently hard-denied. `degradeToConfigurePro` defaults to `false`. See [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md).
 5. **No auto-retry on HTTP `202` (`retrySafe: false`)**: driver deploys and async ops return `202`; poll status instead of retrying.
 6. **Strict optimistic concurrency on WebDriver `:4490`**: `ib_webdriver_mutate` always sends `X-IB-Strict-Revision: 1` and injects `expectedRevision` into plain-object bodies. On `409`, re-read and retry with the fresh revision.
 7. **Protected SFTP paths**: `ib_files_read`/`ib_files_write` hard-deny `Data/ThirdParty/InfinityBridge`, `InfinityBridgeIpc`, and `.gateway-*`.
@@ -53,6 +53,7 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 
 ## References
 
-- [references/cws-v2-api-and-dtos.md](references/cws-v2-api-and-dtos.md) — Direct Cloud CWS v2 transport, presets, verified OS `4.012.0194` wire facts & pitfalls, exact DTOs, end-to-end JSON request/response examples (rooms, device assignment, scenes, sequences, keypad buttons), Domain A–F recipes, and WSS `:49000` event caveats.
-- [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md) — `projects.ai_read_only` model, denylist architecture, all 17 confirmation-required commands, permanently forbidden commands, and Configure Pro handoff rules.
-- [references/home-webdriver-drivers-and-ops.md](references/home-webdriver-drivers-and-ops.md) — WebDriver `:4490` API & 9 Logic Blocks (with create/read/update/strict-revision JSON examples and Sequence wiring), Lutron/IR workflows, SFTP/FileOps protected paths, local driver refresh/swap lifecycle, and operational console (`409 ssh_password_expired`).
+- [references/cws-v2-wire-facts-and-domains.md](references/cws-v2-wire-facts-and-domains.md) — Direct Cloud CWS v2 transport, presets, verified OS `4.012.0194` wire facts & pitfalls, Domain A–F recipes, and error recovery.
+- [references/cws-v2-json-recipes.md](references/cws-v2-json-recipes.md) — Exact DTOs and end-to-end JSON request/response examples (rooms, device assignment, scenes, sequences, keypad buttons).
+- [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md) — `set_ai_read_only` + 24h sliding auto-relock, denylist architecture, all 17 confirmation-required commands, permanently forbidden commands, and Configure Pro handoff rules.
+- [references/home-webdriver-drivers-and-ops.md](references/home-webdriver-drivers-and-ops.md) — WebDriver `:4490` API & 9 Logic Blocks, Lutron/IR workflows, SFTP/FileOps protected paths, local driver refresh/swap lifecycle, and operational console (`409 ssh_password_expired`).

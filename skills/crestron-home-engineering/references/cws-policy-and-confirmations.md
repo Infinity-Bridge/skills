@@ -1,18 +1,19 @@
 # CWS v2 Policy, Confirmations & Configure Pro Handoff
 
-## 1. Access Model (`projects.ai_read_only`)
+## 1. Access Model (`set_ai_read_only` + 24h Sliding Auto-Relock)
 
-InfinityBridge enforces a single boolean per project (`projects.ai_read_only`, default `true`), scoped strictly to **`ibk_` API-key / MCP / Proxy AI clients** (enforced across `/mcp`, direct REST write routes `/console`, `/signals`, `/simpl-snapshot`, `/targets`, `/sftp`, `/file-operations`, and Proxy GPUI; human Cloud UI sessions remain unaffected):
+InfinityBridge enforces `effectiveAiReadOnly = ai_read_only || ai_writable_until IS NULL || ai_writable_until <= NOW()` per project, scoped strictly to **`ibk_` API-key / MCP / Proxy AI clients** (human Cloud UI sessions remain unaffected):
 
-- **`true` (read-only)**: allows `ib_cws_read` (all GETs and read-only presets), `ib_webdriver_read`, `ib_files_read`, `ib_diagnostics(action="console")` safe queries, and `ib_fleet_read`. Rejects every mutation (`ib_cws_mutate`, `ib_webdriver_mutate`, `ib_files_write`, `ib_driver_deploy`, `ib_console_write`) with `403 project_ai_read_only`.
-- **`false` (writable)**: enables direct mutations and operational console commands with **no** legacy HITL modals, timed leases, or `allowTier2`/`backupTaken` ceremony for standard CWS edits.
+- **Read-only (`true`)**: allows `ib_cws_read`, `ib_webdriver_read`, `ib_files_read`, `ib_diagnostics(action="console")` safe queries (incl. `IPT -P:<slot>`), and `ib_fleet_read`. Rejects every mutation with `403 project_ai_read_only`.
+- **Writable (`false`)**: enables direct mutations and operational console commands for a **24h sliding window** (each successful MCP write slides `ai_writable_until` forward to `NOW() + 24h`, debounced 15 min; idle projects auto-relock). Unlock via `ib_projects_write(action="set_ai_read_only", projectId=..., aiReadOnly=false, confirm=true, confirmProjectName=..., durationHours=24)` (`owner`/`admin` role required). AI clients may lock (`aiReadOnly: true`) freely.
 
 ## 2. Denylist Architecture
 
-Instead of allowlisting individual endpoints, ~700 `cp.*` and `thermostat:*` commands are allowed by default when `projects.ai_read_only = false`, subject to:
-1. If `homeOsVersion` is explicitly passed for a gated command, it must satisfy `>= 4.12.0` (`403 home_os_version_unsupported` otherwise).
-2. **17 confirmation-required commands** require explicit `confirm: true` + exact `confirmCommand` match.
-3. **4 permanently forbidden command categories** are hard-denied forever, even with `confirm: true`.
+Instead of allowlisting individual endpoints, ~700 `cp.*` and `thermostat:*` commands are allowed by default when the project is effectively writable, subject to:
+1. If `homeOsVersion` is explicitly passed for a gated command, it must satisfy `>= 4.12.0` (`403 home_os_version_unsupported` otherwise; `degradeToConfigurePro` defaults to `false`).
+2. `body` must be a JSON object (stringified JSON rejected) and `command` vs `body.CommandName` must match (`400 cws_command_mismatch` if unequal; `400 cws_command_required` if neither supplied).
+3. **17 confirmation-required commands** require explicit `confirm: true` + exact `confirmCommand` match (case-insensitive).
+4. **4 permanently forbidden command categories** are hard-denied forever, even with `confirm: true`.
 
 ## 3. Confirmation-Required Commands (17 Total)
 
@@ -35,7 +36,7 @@ Authoritative source: InfinityBridge Cloud's server-side CWS policy catalog (`CW
 | `cp.processorSystemControl:beginVoiceControlUnregister` | Voice | Confirm unregistering processor from voice service |
 | `cp.programming:deleteAllSequenceSteps` | Bulk delete | Confirm exact sequence ID + backup |
 | `cp.scheduler:deleteAllEvents` | Bulk delete | Confirm wiping all scheduled events + backup |
-| `cp.processorOperations:beginReboot` | Reboot | Confirm brief outage window (`allowTier2: true` + `backupTaken: true` also accepted as legacy alias) |
+| `cp.processorOperations:beginReboot` | Reboot | Confirm brief outage window |
 | `rebootController:reboot` | Reboot | Confirm brief outage window (on `controlSystem` device, e.g. `52001`) |
 
 ### Confirmation Call Shape

@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -25,6 +26,11 @@ from typing import Any
 DEFAULT_REPO = "Infinity-Bridge/CrestronSkills"
 DEFAULT_REF = "main"
 STATE_FILENAME = ".crestron-skills-state.json"
+STATE_SCHEMA_VERSION = 3
+MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
+MAX_EXTRACTED_BYTES = 32 * 1024 * 1024
+REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 
 
 def sha256_file(path: Path) -> str:
@@ -39,19 +45,40 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def http_get(url: str, timeout: int = 45) -> bytes:
+def validate_repo_and_ref(repo: str, ref: str) -> None:
+    if not REPO_RE.match(repo) or ".." in repo:
+        raise ValueError(f"Invalid GitHub repo identifier: {repo!r}")
+    if not REF_RE.match(ref) or ".." in ref or "//" in ref:
+        raise ValueError(f"Invalid Git ref: {ref!r}")
+
+
+def http_get(url: str, timeout: int = 45, max_bytes: int = MAX_DOWNLOAD_BYTES) -> bytes:
     req = urllib.request.Request(
         url,
         headers={
-            "User-Agent": "CrestronSkills-Sync/2.0",
+            "User-Agent": "CrestronSkills-Sync/3.0",
             "Cache-Control": "no-cache",
         },
     )
+    chunks: list[bytes] = []
+    total = 0
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+        content_len = resp.headers.get("Content-Length")
+        if content_len is not None and content_len.isdigit() and int(content_len) > max_bytes:
+            raise RuntimeError(f"Download exceeds {max_bytes} byte limit ({content_len} bytes)")
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise RuntimeError(f"Download exceeded {max_bytes} byte limit")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def download_repo_zip(repo: str, ref: str, is_tag: bool | None) -> tuple[bytes, str]:
+    validate_repo_and_ref(repo, ref)
     candidates: list[str] = []
     if is_tag is True:
         candidates.append(f"https://github.com/{repo}/archive/refs/tags/{ref}.zip")
@@ -73,8 +100,9 @@ def download_repo_zip(repo: str, ref: str, is_tag: bool | None) -> tuple[bytes, 
     raise RuntimeError(f"Failed downloading {repo}@{ref}: {last_err}")
 
 
-def extract_skills_map(zip_bytes: bytes) -> dict[str, dict[str, bytes]]:
+def extract_skills_map(zip_bytes: bytes, max_extracted_bytes: int = MAX_EXTRACTED_BYTES) -> dict[str, dict[str, bytes]]:
     skills: dict[str, dict[str, bytes]] = {}
+    extracted_total = 0
     with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
         for info in zf.infolist():
             if info.is_dir():
@@ -91,7 +119,13 @@ def extract_skills_map(zip_bytes: bytes) -> dict[str, dict[str, bytes]]:
             rel = "/".join(rel_parts)
             if rel.lower().endswith((".pyc", ".pyo")):
                 continue
-            skills.setdefault(skill_name, {})[rel] = zf.read(info)
+            if info.file_size > max_extracted_bytes or (extracted_total + info.file_size) > max_extracted_bytes:
+                raise RuntimeError(f"Extracted archive exceeds {max_extracted_bytes} byte limit")
+            data = zf.read(info)
+            extracted_total += len(data)
+            if extracted_total > max_extracted_bytes:
+                raise RuntimeError(f"Extracted archive exceeded {max_extracted_bytes} byte limit")
+            skills.setdefault(skill_name, {})[rel] = data
     return {k: v for k, v in sorted(skills.items()) if "SKILL.md" in v}
 
 
@@ -128,7 +162,12 @@ def compare_local(skill_dir: Path, files: dict[str, bytes]) -> tuple[bool, list[
 def install_skill_atomic(target_dir: Path, name: str, files: dict[str, bytes]) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     skill_dir = target_dir / name
-    with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=str(target_dir)) as tmp_root:
+    # Keep backup outside TemporaryDirectory so Windows Defender / AV locks during
+    # cleanup can never wipe or trap the previous working installation.
+    backup_dir = target_dir / f".{name}.bak"
+    if backup_dir.exists():
+        shutil.rmtree(backup_dir, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix=f".{name}-stage-", dir=str(target_dir)) as tmp_root:
         staged = Path(tmp_root) / name
         staged.mkdir(parents=True, exist_ok=True)
         staged_root = staged.resolve()
@@ -138,32 +177,36 @@ def install_skill_atomic(target_dir: Path, name: str, files: dict[str, bytes]) -
                 raise RuntimeError(f"Unsafe path rejected: {name}/{rel}")
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(content)
-        backup = Path(tmp_root) / f"{name}.old"
-        if skill_dir.exists():
-            os.replace(skill_dir, backup)
+        had_existing = skill_dir.exists()
+        if had_existing:
+            os.replace(skill_dir, backup_dir)
         try:
             os.replace(staged, skill_dir)
         except Exception:
-            if backup.exists() and not skill_dir.exists():
-                os.replace(backup, skill_dir)
+            if had_existing and backup_dir.exists() and not skill_dir.exists():
+                os.replace(backup_dir, skill_dir)
             raise
+    if backup_dir.exists():
+        shutil.rmtree(backup_dir, ignore_errors=True)
 
 
 def load_state(target_dir: Path) -> dict[str, Any]:
     state_path = target_dir / STATE_FILENAME
     if not state_path.is_file():
-        return {"schemaVersion": 2, "skills": {}}
+        return {"schemaVersion": STATE_SCHEMA_VERSION, "skills": {}}
     try:
         data = json.loads(state_path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("skills"), dict):
+            data["schemaVersion"] = STATE_SCHEMA_VERSION
             return data
     except Exception:
         pass
-    return {"schemaVersion": 2, "skills": {}}
+    return {"schemaVersion": STATE_SCHEMA_VERSION, "skills": {}}
 
 
 def save_state(target_dir: Path, state: dict[str, Any]) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
+    state["schemaVersion"] = STATE_SCHEMA_VERSION
     state_path = target_dir / STATE_FILENAME
     tmp = state_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")

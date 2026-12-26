@@ -31,20 +31,29 @@ def ensure_crlf(path: Path) -> None:
         path.write_bytes(norm)
 
 
-def compile_usp(usp: Path, targets: list[str]) -> dict:
+def compile_usp(usp: Path, targets: list[str], timeout_sec: int = 180) -> dict:
     ensure_crlf(usp)
     abs_usp = usp.resolve()
     cmd = [str(SPLUSCC), r"\rebuild", str(abs_usp), r"\target", *targets]
-    proc = subprocess.run(cmd, cwd=str(abs_usp.parent), capture_output=True, text=True, errors="replace")
+    proc = subprocess.run(
+        cmd,
+        cwd=str(abs_usp.parent),
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=timeout_sec,
+    )
     out = (proc.stdout or "") + "\n" + (proc.stderr or "")
     ush = abs_usp.with_suffix(".ush")
     clean_count = out.count("Total Error(s): 0")
+    # Exit code 116 is a known SPlusCC quirk when targets emit warnings or zero-error summaries.
     ok = (proc.returncode == 0 or (proc.returncode == 116 and clean_count >= len(targets))) and ush.is_file()
     return {
         "ok": ok,
         "usp": str(abs_usp),
         "ush": str(ush) if ush.is_file() else None,
         "returnCode": proc.returncode,
+        "warningsPresent": proc.returncode == 116,
         "zeroErrorSummaries": clean_count,
         "outputTail": out.strip().splitlines()[-12:],
     }
@@ -80,8 +89,13 @@ def inspect_lpz(lpz: Path) -> dict:
         }
 
 
-def compile_smw(smw: Path, save_before_compile: bool = False) -> dict:
+def compile_smw(smw: Path, save_before_compile: bool = False, timeout_sec: int = 300) -> dict:
     abs_smw = smw.resolve()
+    lpz = abs_smw.with_suffix(".lpz")
+    sig = abs_smw.with_suffix(".sig")
+    prev_lpz_mtime_ns = lpz.stat().st_mtime_ns if lpz.is_file() else None
+    prev_lpz_sha256 = sha256_file(lpz) if lpz.is_file() else None
+
     proj_dir = str(abs_smw.parent).replace("'", "''")
     smw_esc = str(abs_smw).replace("'", "''")
     save_line = "$null = $sw.save();" if save_before_compile else ""
@@ -132,18 +146,47 @@ try {{
   try {{ [Runtime.InteropServices.Marshal]::ReleaseComObject($sw) | Out-Null }} catch {{}}
 }}
 """
-    proc = subprocess.run([str(PS_X86), "-STA", "-NoProfile", "-Command", ps_script], capture_output=True, text=True, errors="replace")
+    proc = subprocess.run(
+        [str(PS_X86), "-STA", "-NoProfile", "-Command", ps_script],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=timeout_sec,
+    )
     json_line = next((l for l in reversed((proc.stdout or "").splitlines()) if l.strip().startswith("{")), None)
     if proc.returncode != 0 or not json_line:
-        return {"ok": False, "returnCode": proc.returncode, "stdoutTail": (proc.stdout or "").splitlines()[-20:], "stderrTail": (proc.stderr or "").splitlines()[-20:]}
+        return {
+            "ok": False,
+            "returnCode": proc.returncode,
+            "stdoutTail": (proc.stdout or "").splitlines()[-20:],
+            "stderrTail": (proc.stderr or "").splitlines()[-20:],
+        }
     meta = json.loads(json_line)
-    lpz = abs_smw.with_suffix(".lpz")
-    sig = abs_smw.with_suffix(".sig")
-    lpz_info = inspect_lpz(lpz) if lpz.is_file() else None
-    high_sev = int(meta.get("highestSeverity", 99) or 0)
-    ok = high_sev <= 2 and lpz_info is not None
+    raw_sev = meta.get("highestSeverity")
+    if raw_sev is None:
+        return {"ok": False, "error": "missing_highest_severity", "compiler": meta}
+    try:
+        high_sev = int(raw_sev)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": f"invalid_highest_severity:{raw_sev}", "compiler": meta}
+
+    compile_rc = meta.get("compileRc")
+    lpz_exists = lpz.is_file()
+    lpz_updated = False
+    if lpz_exists:
+        new_mtime_ns = lpz.stat().st_mtime_ns
+        new_sha256 = sha256_file(lpz)
+        lpz_updated = (prev_lpz_mtime_ns is None) or (new_mtime_ns != prev_lpz_mtime_ns) or (new_sha256 != prev_lpz_sha256)
+
+    lpz_info = inspect_lpz(lpz) if lpz_exists else None
+    stale_artifact = lpz_exists and not lpz_updated
+    # Reject stale .lpz artifacts and non-zero/missing compile return codes (except known warning code 116).
+    rc_ok = compile_rc in (0, 116)
+    ok = (high_sev <= 2) and rc_ok and lpz_info is not None and not stale_artifact
     return {
         "ok": ok,
+        "staleArtifact": stale_artifact,
+        "warningsPresent": compile_rc == 116 or high_sev in (1, 2),
         "compiler": meta,
         "lpz": lpz_info,
         "sigSha256": sha256_file(sig) if sig.is_file() else None,
@@ -158,19 +201,21 @@ def main() -> int:
     p_usp = sub.add_parser("usp")
     p_usp.add_argument("usp", type=Path)
     p_usp.add_argument("--targets", default="series3,series4")
+    p_usp.add_argument("--timeout", type=int, default=180)
 
     p_smw = sub.add_parser("smw")
     p_smw.add_argument("smw", type=Path)
     p_smw.add_argument("--save", action="store_true")
+    p_smw.add_argument("--timeout", type=int, default=300)
 
     p_lpz = sub.add_parser("inspect-lpz")
     p_lpz.add_argument("lpz", type=Path)
 
     args = parser.parse_args()
     if args.cmd == "usp":
-        res = compile_usp(args.usp, [t.strip() for t in args.targets.split(",") if t.strip()])
+        res = compile_usp(args.usp, [t.strip() for t in args.targets.split(",") if t.strip()], timeout_sec=args.timeout)
     elif args.cmd == "smw":
-        res = compile_smw(args.smw, args.save)
+        res = compile_smw(args.smw, args.save, timeout_sec=args.timeout)
     else:
         res = inspect_lpz(args.lpz)
     print(json.dumps(res, indent=2))

@@ -1,9 +1,9 @@
 ---
 name: crestron-simplplus-simplsharp
-version: 1.1.0
+version: 1.2.0
 license: MIT
 compatibility: "Standalone (no InfinityBridge required). Windows with Crestron SIMPL Windows / SPlusCC / .NET Framework 3.5 + Python 3.10+ (stdlib only)."
-description: "Create, structure, author, compile, sign, package, and validate Crestron SIMPL+ (.usp/.ush/.usl) modules and SIMPL# (.sln/.csproj/.clz) Compact Framework 3.5 / net472 libraries, with standalone Python CLI generators and builders."
+description: "Standalone generator and CF 3.5 builder/signer for greenfield SIMPL+ (.usp/.ush/.usl) modules and SIMPL# (.sln/.csproj/.clz) libraries without VS2008. Use for writing/signing C# 3.0 & SIMPL+ libraries; for editing/compiling `.smw` programs or live SIMPLAccess ops use `crestron-simpl-engineering`."
 ---
 
 # Crestron SIMPL+ & SIMPL# Engineering
@@ -47,3 +47,4 @@ python scripts/build_simplplus.py .\Acme.MyBridge\SIMPL\Acme.MyBridge_Example_v1
 - [references/simpl-plus-language-and-layout.md](references/simpl-plus-language-and-layout.md) — SIMPL+ syntax, `_SKIP_` layout, timing, arrays, buffers, `.usl`.
 - [references/simpl-sharp-solution-and-csproj.md](references/simpl-sharp-solution-and-csproj.md) — `.sln`, CF 3.5 `.csproj`, `AssemblyInfo.cs`, signing, deterministic `.clz` format, `net472` Series 4 engine.
 - [references/simpl-plus-sharp-interop.md](references/simpl-plus-sharp-interop.md) — CLZ boundary contract, thread safety, `BindAsInstance()`, strict test stubs, versioning.
+- [references/cf35-networking-and-json.md](references/cf35-networking-and-json.md) — CF 3.5 `TCPClient`/`TCPServer`/`UDPServer`, `HttpClient`, and `SimplSharpNewtonsoft.dll` JSON parsing.

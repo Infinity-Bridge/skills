@@ -1,12 +1,12 @@
 # Local Driver Install and Dev Deploy
 
-Use this reference when updating drivers from Cloud Releases or sideloading a local `.pkg` to a **testing/lab** processor.
+Use this reference when updating drivers from Cloud Releases or sideloading a local `.pkg` to a **lab** processor.
 
 ## Critical Policy: Debug vs Release
 
 - **Never** upload, catalog, or register Debug builds or dev versions (`zzzz != 0000`) in Cloud `driver_releases` or `storage/releases/`.
 - Official Cloud updates (`ib_driver_deploy(mode="cloud_release")`) only target `Configuration=Release` packages on the `stable` channel.
-- Local dev `.pkg` builds may **only** be sideloaded directly over LAN to a testing processor using `ib_driver_deploy(mode="proxy_sideload_dev")` when `projects.ai_read_only = false` and Proxy GPUI (`0.2.21+`) is connected (no timed leases or HITL modals; Proxy Kill Switch still halts everything).
+- Local dev `.pkg` builds may **only** be sideloaded directly over LAN to a lab processor using `ib_driver_deploy(mode="proxy_sideload_dev")` when the project is effectively writable (`ib_projects_write(action="set_ai_read_only")`) and Proxy GPUI (`0.2.21+`) is connected (Proxy Kill Switch still halts everything).
 
 ## Cloud Update Flow (Release)
 
@@ -18,9 +18,9 @@ Use this reference when updating drivers from Cloud Releases or sideloading a lo
    - **DO NOT retry on 202.**
    - Poll with `ib_fleet_read(scope="driver_updates_status", pid=..., commandId=...)` until terminal state.
 
-## Local Install & Sideload Flow (`projects.ai_read_only = false`, No Timed Leases)
+## Local Install & Sideload Flow (Writable Project Required)
 
-1. Verify Proxy GPUI (`0.2.21+`) is connected via `ib_proxy_read(action="status")` and target project has `projects.ai_read_only = false`.
+1. Verify Proxy GPUI (`0.2.21+`) is connected via `ib_proxy_read(action="status")` and target project is effectively writable.
 2. Call `ib_proxy_read(action="driver_install_plan", pid=..., source="cloud"|"local_pkg", ...)` (read-only).
 3. Review `steps`, `warnings`, and `requiresReboot` with the operator.
 4. Call `ib_driver_deploy(mode="proxy_install" | "proxy_sideload_dev", pid=..., ...)`.

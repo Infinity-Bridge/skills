@@ -1,14 +1,14 @@
 # IR Thermostats & Processor File Operations (`ib_webdriver_*`, `ib_files_read`, `ib_files_write`)
 
 Covers:
-1. **InfinityBridge.Main IR Thermostat API** (`/api/irthermostat/*` — `Integrations/IrThermostat/ApiHandler.cs`), operated via **`ib_webdriver_read` (`preset: "ir_overview"`)** and **`ib_webdriver_mutate`** (`bodyBase64` + `contentType` for `.ir` binary uploads), plus room assignment via Organizer and exact error codes.
-2. **Server-side SFTP/FileOps** (**`ib_files_read` / `ib_files_write`** — `cloud/src/lib/fileOperations.ts`, `nativeFileRequest.ts`, `sftp/session/route.ts`, and `PROTECTED_REMOTE_PATH_PREFIXES`).
+1. **InfinityBridge.Main IR Thermostat API** (`/api/irthermostat/*`), operated via **`ib_webdriver_read` (`preset: "ir_overview"`)** and **`ib_webdriver_mutate`** (`bodyBase64` + `contentType` for `.ir` binary uploads), plus room assignment via Organizer and exact error codes.
+2. **Server-side SFTP/FileOps** (**`ib_files_read` / `ib_files_write`** — short-lived primary SFTP sessions and `PROTECTED_REMOTE_PATH_PREFIXES`).
 
 ---
 
 ## 1. IR Thermostat Integration (via `ib_webdriver_read` / `ib_webdriver_mutate`)
 
-All `/api/irthermostat/*` endpoints below are allowlisted in `cloud/src/lib/processorHomeHttpAdmission.ts`.
+All `/api/irthermostat/*` endpoints below are allowlisted through the Cloud HTTP proxy.
 
 ### 1.1 IR File Management (`/api/irthermostat/files`)
 
@@ -94,7 +94,7 @@ Defined in `cloud/packages/contracts/src/files.ts` (`isProtectedRemotePath()`):
 Case-insensitive segment-prefix matching normalizes `\` → `/` and resolves `.` / `..`. Mutations targeting protected prefixes or `.gateway-*` internal files **must fail closed** with `403` / `PROTECTED_PATH`.  
 *(Exception in contracts: orphaned upload staging files matching `.ibupload-<hex>.ibpart` or `.gateway-gpui-<hex>.ibpart` **outside** protected prefixes may be deleted for cleanup.)*
 
-### 2.3 File Operation Contract (`cloud/src/lib/fileOperations.ts`)
+### 2.3 File Operation Contract (`POST /api/processors/{pid}/file-operations`)
 
 | Tool & Action | Backend Path / Behavior | Bounds & Notes |
 |---|---|---|

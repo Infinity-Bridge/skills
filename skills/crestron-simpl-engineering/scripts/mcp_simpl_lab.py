@@ -18,7 +18,18 @@ from pathlib import Path
 from typing import Any, Dict, Set
 
 DEFAULT_URL = "https://infinity.homecontrol.cl/mcp?profile=simpl"
-WRITE_TOOLS = {"ib_simpl_write", "ib_files_write", "ib_console_write", "ib_project_delete", "ib_projects_write"}
+WRITE_TOOLS = {
+    "ib_simpl_write",
+    "ib_files_write",
+    "ib_console_write",
+    "ib_project_delete",
+    "ib_projects_write",
+    "ib_driver_deploy",
+    "ib_webdriver_mutate",
+    "ib_cws_mutate",
+    "ib_configure_pro_open",
+    "ib_session_target",
+}
 
 
 def env_pid_set(name: str) -> Set[str]:
@@ -69,14 +80,36 @@ def call_tool(url: str, key: str, tool: str, args: Dict[str, Any]) -> Dict[str, 
             "Authorization": f"Bearer {key}",
             "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
-            "User-Agent": "InfinityBridge-SIMPL-Skill/1.0",
+            "User-Agent": "InfinityBridge-SIMPL-Skill/1.3",
         },
     )
     with urllib.request.urlopen(req, timeout=45) as resp:
         body = resp.read().decode("utf-8")
     rpc = parse_mcp_body(body)
-    text = rpc.get("result", {}).get("content", [{}])[0].get("text", "{}")
-    return json.loads(text)
+    if "error" in rpc:
+        return {"ok": False, "error": rpc["error"]}
+    result = rpc.get("result")
+    if not isinstance(result, dict):
+        return {"ok": False, "error": "missing_rpc_result", "raw": rpc}
+    is_error = bool(result.get("isError"))
+    content = result.get("content")
+    text = content[0].get("text", "{}") if isinstance(content, list) and content and isinstance(content[0], dict) else "{}"
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        parsed = {"text": text}
+    if not isinstance(parsed, dict):
+        parsed = {"data": parsed}
+    if is_error and parsed.get("ok") is not False:
+        parsed["ok"] = False
+    return parsed
+
+
+def _extract_url_pid(url: str) -> str:
+    from urllib.parse import parse_qs, urlparse
+    qs = parse_qs(urlparse(url).query)
+    vals = qs.get("pid") or []
+    return vals[0].strip().lower() if vals else ""
 
 
 def main() -> int:
@@ -90,13 +123,23 @@ def main() -> int:
 
     raw_args = args.args_file.read_text(encoding="utf-8-sig") if args.args_file else args.args
     tool_args = json.loads(raw_args)
-    pid = str(tool_args.get("pid", "")).lower()
-    if pid and pid in env_pid_set("INFINITY_FORBIDDEN_PIDS"):
-        print(json.dumps({"ok": False, "error": "forbidden_target"}), file=sys.stderr)
+    if not isinstance(tool_args, dict):
+        print(json.dumps({"ok": False, "error": "args_must_be_object"}), file=sys.stderr)
         return 2
-    if args.tool in WRITE_TOOLS and pid and pid in env_pid_set("INFINITY_READONLY_PIDS") and not args.allow_non_lab:
-        print(json.dumps({"ok": False, "error": "readonly_target_requires_explicit_flag"}), file=sys.stderr)
+
+    forbidden = env_pid_set("INFINITY_FORBIDDEN_PIDS")
+    readonly = env_pid_set("INFINITY_READONLY_PIDS")
+    pid = str(tool_args.get("pid", "")).strip().lower() or _extract_url_pid(args.url)
+
+    # Fail closed when guard env vars are set and target pid is omitted (session target could match).
+    if forbidden and (not pid or pid in forbidden):
+        print(json.dumps({"ok": False, "error": "forbidden_target" if pid else "pid_required_with_forbidden_guard"}), file=sys.stderr)
         return 2
+    if args.tool in WRITE_TOOLS and readonly and not args.allow_non_lab:
+        if not pid or pid in readonly:
+            print(json.dumps({"ok": False, "error": "readonly_target_requires_explicit_flag" if pid else "pid_required_with_readonly_guard"}), file=sys.stderr)
+            return 2
+
     try:
         key = resolve_api_key()
         result = call_tool(args.url, key, args.tool, tool_args)

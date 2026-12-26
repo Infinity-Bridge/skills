@@ -8,7 +8,7 @@ Covers **non-Home `SIMPLAccess` processors only** (Crestron Home processors are 
 
 ## 1. Signal Inventory & Writes (`ib_simpl_read` `signals`, `ib_simpl_write` `signal_write`)
 
-Backed by `cloud/src/app/api/processors/[pid]/signals/route.ts`.
+Backed by `GET/POST /api/processors/{pid}/signals`.
 
 ### `ib_simpl_read(action="signals")` (`GET /api/processors/{pid}/signals[?refresh=1]`)
 - Requires `product === "simplaccess"`; rejects Crestron Home with `409 simplaccess_required`.
@@ -32,7 +32,7 @@ Backed by `cloud/src/app/api/processors/[pid]/signals/route.ts`.
 
 ## 2. Compiled Symbol Tables (`.sig` / `.zig`)
 
-Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&epoch=<connectionEpoch>` (`cloud/src/app/api/processors/[pid]/debugger/symbols/route.ts`) and parsed client-side with `cloud/src/components/processor/debugger/shared/debugger/sigFormat.ts`.
+Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&epoch=<connectionEpoch>` and parsed client-side with `sigFormat.ts`.
 
 - Fetches the matching `.sig` or `.zig` from `/programXX/` (1–10) via short-lived primary SFTP session (closed in `finally`).
 - MCP auto-resolves `connectionEpoch` from `/api/processors/{pid}/detail` when omitted, and auto-discovers the unique `.zig`/`.sig` basename in `/programXX/` when `symbolName` is omitted (still rejects absent/ambiguous results).
@@ -53,7 +53,7 @@ Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&e
 ### Ticket Admission (`GET /api/processors/{pid}/debugger/ticket?slot=<1..10>[&mode=desktop-signal-v1&projectId=&deviceId=]`)
 - Rejects Crestron Home or non-debugger profiles with `409 debugger_unsupported_processor`.
 - Returns `{ ticket (60s JWT), wssUrl, risk: { processorId, slot, product: "simplaccess", hostingSlot, connectionEpoch } }` (or `monitor` scope for `desktop-signal-v1`).
-- `desktop-signal-v1` (`DESKTOP_SIGNAL_MODE` in `cloud/src/lib/licenses.ts`) requires UUID `projectId` + `deviceId`, `routeSource === 'registry'`, `bindingRevision >= 1`, `routingRevision === 0`.
+- `desktop-signal-v1` requires UUID `projectId` + `deviceId`, `routeSource === 'registry'`, `bindingRevision >= 1`, `routingRevision === 0`.
 
 ### WebSocket Framing (`wss://<host>/api/ws/processors/{pid}/debugger?ticket=<jwt>&slot=<1..10>`)
 Client → Server JSON frames:
@@ -100,5 +100,5 @@ Server → Client JSON frames:
 - **Safety rules:**
   - Always verify slot (`1..10`) and confirm existing program backup before overwriting or loading.
   - Bare `PROGLOAD` is excluded from safe read-only console commands — use `ib_console_write(action="progload", slot=..., confirm=true)` or `program_upload(confirmLoad=true)` when `projects.ai_read_only = false`.
-  - Never run `PROGLOAD` on production/showroom without explicit operator confirmation.
+  - Never run `PROGLOAD` on production processors without explicit operator confirmation.
   - Never leave a `DBGSIGNAL` watch running — always execute `RESET`, `TIME OFF`, `ALL OFF`.

@@ -149,6 +149,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 
 def ensure_signal(blocks: List[Dict[str, str]], name: str, sig_type: str) -> str:
+    if name == "_SKIP_":
+        return ""
     existing = next((b for b in blocks if b.get("ObjTp") == "Sg" and b.get("Nm") == name), None)
     if existing:
         want = SIG_TYPE_TO_CODE[sig_type]
@@ -187,14 +189,30 @@ def cmd_add_usp(args: argparse.Namespace) -> int:
     if "_order" in logic and f"C{mc + 1}" not in logic["_order"].split("\x00"):
         logic["_order"] += f"\x00C{mc + 1}"
 
-    inputs = [ensure_signal(blocks, spec.split(":", 1)[0], spec.split(":", 1)[1]) if spec else "" for spec in args.input]
-    outputs = [ensure_signal(blocks, spec.split(":", 1)[0], spec.split(":", 1)[1]) if spec else "" for spec in args.output]
+    def _resolve_pin(spec: str) -> str:
+        s = spec.strip()
+        if not s or s == "_SKIP_" or s.startswith("_SKIP_:"):
+            return ""
+        if ":" not in s:
+            raise ValueError(f"pin spec must be Name:digital|analog|serial (or _SKIP_): {spec}")
+        nm, tp = s.split(":", 1)
+        if nm == "_SKIP_":
+            return ""
+        return ensure_signal(blocks, nm, tp)
+
+    inputs = [_resolve_pin(spec) for spec in args.input]
+    outputs = [_resolve_pin(spec) for spec in args.output]
     params = [""] + ([""] * max(0, args.skip_params)) + list(args.param)
+    smc = "103"
+    if args.module.lower().endswith(".umc"):
+        smc = "155"
+    elif args.module.lower().endswith(".ush"):
+        smc = "103"
 
     blk: Dict[str, str] = {
         "ObjTp": "Sm",
         "H": sym_h,
-        "SmC": "103",
+        "SmC": smc,
         "Nm": args.module,
         "ObjVer": "1",
         "PrH": logic["H"],
@@ -252,7 +270,7 @@ def main() -> int:
 
     p_usp = sub.add_parser("add-usp")
     p_usp.add_argument("smw", type=Path)
-    p_usp.add_argument("--module", required=True, help="Exact .usp filename")
+    p_usp.add_argument("--module", required=True, help="Exact .usp, .ush, or .umc filename")
     p_usp.add_argument("--n1i", type=int, default=0)
     p_usp.add_argument("--n2i", type=int, default=0)
     p_usp.add_argument("--n1o", type=int, default=0)

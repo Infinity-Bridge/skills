@@ -37,7 +37,7 @@ Generate this layout automatically with `scripts/new_simplsharp_project.py --nam
 - **`Crestron.SimplSharp.Cryptography.HMACSHA256` does NOT implement `IDisposable`** — never wrap it in `using (...)` (`error CS1674`).
 - **No `AssemblyFileVersion` attribute on CF 3.5** — omit `[assembly: AssemblyFileVersion(...)]` in `Properties/AssemblyInfo.cs` (`error CS0246`); keep `[assembly: AssemblyVersion("...")]` only.
 - Keep assembly versions synchronized across `.csproj`, `Properties/AssemblyInfo.cs`, and `.usp` filenames/`#SYMBOL_NAME` when releasing.
-- **Debug vs Release:** compile `Debug` during development/testing; publish only `Release` builds.
+- **Debug vs Release:** compile `Debug` during development and lab validation; publish only `Release` builds.
 
 ## Dual Series 3 / Series 4 Embedded Engine Architecture
 When one shared `.clz` needs modern TLS 1.2+ / `System.Net.WebSockets` on 4-Series and legacy 3-Series firmware APIs on 3-Series:
@@ -56,7 +56,7 @@ Crestron's official 3-Series SIMPL# toolchain requires obsolete **Visual Studio 
 4. **Metadata & determinism mismatches:** `Mono.Cecil` must inject `AssemblyInfoAttribute`, force empty `Culture` on `mscorlib 2.0.0.0`, pin MVID + `<PrivateImplementationDetails>{MVID}`, and zero the PE timestamp (`peOffset + 8`).
 5. **Legacy `.clz` reader & `SPlusCC` quirks:** exact entry order, `ZIP_STORED` entries, DOS `external_attr=32`, UTF-8-BOM `manifest.info` with `ü`, fixed-header gzip `manifest.ser`, ASCII/CRLF `.usp` staging, and exit code `116` accepted **only** when both `3-Series` and `4-Series` summaries report `0` errors and `0` warnings and `.ush` exists.
 
-### Production Custom Builder Architecture (`crestron-clz`)
+### Production Custom Builder Architecture
 `scripts/build_simplsharp_clz.py` handles greenfield single-assembly CF 3.5 libraries directly. For multi-engine production libraries, wrap the same pipeline in a full standalone builder CLI with these layers:
 - **Subcommands:** `doctor [--json]`, `setup`, `install-prereqs` (VS2008 SP1 bypass + silent installer), `init`, `lock [--verify]`, `build [--configuration Debug|Release] [--verify-reproducible] [--no-publish] [--recover-lock]`, and `run`.
 - **Toolchain lockfile (`toolchain.lock.json`, schema 1):** records SHA256/size for all 20 core host/SDK/CF 3.5 inputs (`msbuild`, `csc`, `helperCsc`, `spluscc`, `compiler`, `services`, `ionic`, `cecil`, `cf_*`, `msbuild_rsp`, `helper_system`, `helper_reference`, `custom_attributes`, `data_file`, `data_signature`), optional `managed_*`/`classic_*` inputs, `signer_source` (`Signer.cs`), signer thumbprint, and the Python/zlib runtime fingerprint. Update locks **deliberately**, never silently.

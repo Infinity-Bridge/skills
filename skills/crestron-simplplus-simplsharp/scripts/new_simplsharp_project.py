@@ -9,7 +9,7 @@ import sys
 import uuid
 from pathlib import Path
 
-NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{1,63}$")
+NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*$")
 VER_RE = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
 
 
@@ -245,10 +245,11 @@ def main() -> int:
     parser.add_argument("--version", default="1.0.0.0")
     parser.add_argument("--with-usp", action="store_true", help="Also generate a matching SIMPL+ wrapper under SIMPL/")
     parser.add_argument("--with-reflection", action="store_true", help="Include SimplSharpReflectionInterface.dll")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing generated files")
     args = parser.parse_args()
 
-    if not NAME_RE.match(args.name):
-        print(json.dumps({"ok": False, "error": f"invalid assembly name: {args.name}"}), file=sys.stderr)
+    if not NAME_RE.match(args.name) or len(args.name) > 64:
+        print(json.dumps({"ok": False, "error": f"invalid C# assembly/namespace name (no hyphens): {args.name}"}), file=sys.stderr)
         return 2
     if not VER_RE.match(args.version):
         print(json.dumps({"ok": False, "error": f"version must be A.B.C.D: {args.version}"}), file=sys.stderr)
@@ -265,6 +266,16 @@ def main() -> int:
     cls_path = proj_dir / "ExampleModule.cs"
     gi_path = root / ".gitignore"
 
+    planned = [sln_path, csproj_path, asm_path, cls_path, gi_path]
+    if args.with_usp:
+        short_ver = ".".join(args.version.split(".")[:2])
+        usp_path = root / "SIMPL" / f"{args.name}_Example_v{short_ver}.usp"
+        planned.append(usp_path)
+    existing = [str(p) for p in planned if p.exists()]
+    if existing and not args.force:
+        print(json.dumps({"ok": False, "error": "target_files_exist_use_force", "existing": existing}), file=sys.stderr)
+        return 1
+
     write_crlf(sln_path, sln_text(args.name, proj_guid))
     write_crlf(csproj_path, csproj_xml(args.name, args.version, proj_guid, args.with_reflection))
     write_crlf(asm_path, assembly_info_cs(args.name, args.version))
@@ -273,8 +284,6 @@ def main() -> int:
     created.extend([str(sln_path), str(csproj_path), str(asm_path), str(cls_path), str(gi_path)])
 
     if args.with_usp:
-        short_ver = ".".join(args.version.split(".")[:2])
-        usp_path = root / "SIMPL" / f"{args.name}_Example_v{short_ver}.usp"
         write_crlf(usp_path, example_usp(args.name, short_ver))
         created.append(str(usp_path))
 

@@ -11,8 +11,10 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import uuid
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 import zipfile
 import zlib
 from pathlib import Path
@@ -198,7 +200,8 @@ def read_csproj_meta(csproj: Path) -> Dict[str, str]:
     name = get("AssemblyName", csproj.stem)
     ver = get("Version") or get("AssemblyVersion") or "1.0.0.0"
     uses_reflection = "SimplSharpReflectionInterface" in csproj.read_text(encoding="utf-8", errors="replace")
-    return {"assemblyName": name, "version": ver, "usesReflection": "1" if uses_reflection else ""}
+    uses_newtonsoft = "SimplSharpNewtonsoft" in csproj.read_text(encoding="utf-8", errors="replace")
+    return {"assemblyName": name, "version": ver, "usesReflection": "1" if uses_reflection else "", "usesNewtonsoft": "1" if uses_newtonsoft else ""}
 
 
 def stable_mvid(csproj: Path, deps: List[Path]) -> str:
@@ -237,6 +240,7 @@ def main() -> int:
     parser.add_argument("--min-firmware", default="1.007.0017")
     parser.add_argument("--crypto-dll", type=Path, help="Optional explicit SimplSharpCryptographyInterface.dll")
     parser.add_argument("--add-reflection", action="store_true", help="Bundle SimplSharpReflectionInterface.dll")
+    parser.add_argument("--add-newtonsoft", action="store_true", help="Bundle SimplSharpNewtonsoft.dll (JSON support)")
     args = parser.parse_args()
 
     csproj = args.csproj.resolve()
@@ -256,7 +260,12 @@ def main() -> int:
     csc40 = windir / "Microsoft.NET" / "Framework" / "v4.0.30319" / "csc.exe"
     msbuild = next(
         (p for p in (
+            pf / "Microsoft Visual Studio" / "2022" / "Enterprise" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
+            pf / "Microsoft Visual Studio" / "2022" / "Professional" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
             pf / "Microsoft Visual Studio" / "2022" / "Community" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
+            pf / "Microsoft Visual Studio" / "2022" / "BuildTools" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
+            pf86 / "Microsoft Visual Studio" / "2022" / "Enterprise" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
+            pf86 / "Microsoft Visual Studio" / "2022" / "Professional" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
             pf86 / "Microsoft Visual Studio" / "2022" / "Community" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
             pf86 / "Microsoft Visual Studio" / "2022" / "BuildTools" / "MSBuild" / "Current" / "Bin" / "MSBuild.exe",
         ) if p.is_file()),
@@ -270,17 +279,9 @@ def main() -> int:
     asm_name = meta["assemblyName"]
     version = args.version or meta["version"]
     out_dir = (args.out or (csproj.parent / "dist")).resolve()
-    work_dir = out_dir / ".clz-work"
-    if work_dir.exists():
-        shutil.rmtree(work_dir)
-    bin_dir = work_dir / "bin"
-    obj_dir = work_dir / "obj"
-    tools_dir = work_dir / "tools"
-    stage = work_dir / "stage"
-    for d in (bin_dir, obj_dir, tools_dir, stage):
-        d.mkdir(parents=True, exist_ok=True)
 
     crypto_dll = (args.crypto_dll or (cresdb / "Libraries" / "SimplSharpCryptographyInterface.dll")).resolve()
+    work_dir: Path | None = None
     deps = [
         req_refs / "SimplSharpCustomAttributesInterface.dll",
         req_refs / "SimplSharpHelperInterface.dll",
@@ -288,12 +289,21 @@ def main() -> int:
     ]
     if args.add_reflection or meta["usesReflection"]:
         deps.append(cresdb / "Libraries" / "SimplSharpReflectionInterface.dll")
+    if args.add_newtonsoft or meta["usesNewtonsoft"]:
+        deps.append(cresdb / "Libraries" / "SimplSharpNewtonsoft.dll")
     resources = [data_dir / "SimplSharpData.dat", data_dir / "SimplSharpData.dat.der"]
     for req in deps + resources:
         if not req.is_file():
             raise FileNotFoundError(f"missing SDK input: {req}")
 
     try:
+        work_dir = Path(tempfile.mkdtemp(prefix="clz-build-"))
+        bin_dir = work_dir / "bin"
+        obj_dir = work_dir / "obj"
+        tools_dir = work_dir / "tools"
+        stage = work_dir / "stage"
+        for d in (bin_dir, obj_dir, tools_dir, stage):
+            d.mkdir(parents=True, exist_ok=True)
         run_step([
             str(msbuild), str(csproj), "/tv:3.5", "/t:Rebuild",
             f"/p:Configuration={args.configuration}", "/p:Platform=AnyCPU",
@@ -338,12 +348,14 @@ def main() -> int:
         for item in deps + resources:
             shutil.copy2(item, stage / item.name)
 
+        asm_xml = xml_escape(asm_name)
+        fw_xml = xml_escape(args.min_firmware)
         cfg = f"""<ProgramInfo>
   <RequiredInfo>
-    <FriendlyName>{asm_name}</FriendlyName>
-    <SystemName>{asm_name}</SystemName>
-    <EntryPoint>{asm_name}</EntryPoint>
-    <MinFirmwareVersion>{args.min_firmware}</MinFirmwareVersion>
+    <FriendlyName>{asm_xml}</FriendlyName>
+    <SystemName>{asm_xml}</SystemName>
+    <EntryPoint>{asm_xml}</EntryPoint>
+    <MinFirmwareVersion>{fw_xml}</MinFirmwareVersion>
     <ProgramTool>SIMPL# Plugin</ProgramTool>
     <DesignToolId>5</DesignToolId>
     <ProgramToolId>5</ProgramToolId>
@@ -444,7 +456,7 @@ def main() -> int:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1
     finally:
-        if work_dir.exists():
+        if work_dir is not None and work_dir.exists():
             shutil.rmtree(work_dir, ignore_errors=True)
 
 

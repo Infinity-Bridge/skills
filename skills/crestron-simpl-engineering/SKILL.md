@@ -1,9 +1,9 @@
 ---
 name: crestron-simpl-engineering
-version: 1.2.0
+version: 1.3.0
 license: MIT
 compatibility: "Local .smw/.usp/.umc workflows are standalone (Windows + Crestron SIMPL Windows / SPlusCC / CmSmplLt + Python 3.10+ stdlib). Live SIMPLAccess ops optionally use InfinityBridge MCP (?profile=simpl)."
-description: "Author, edit, compile, validate, deploy, and debug Crestron SIMPL Windows programs (.smw), SIMPL+ modules (.usp/.ush), SIMPL# libraries (.clz), user symbol libraries (.umc/.cmc), and live SIMPLAccess processors via InfinityBridge MCP (?profile=simpl)."
+description: "Edit, validate, compile, and triage Crestron SIMPL Windows programs (.smw, .lpz, .umc/.cmc) via CmSmplLt and operate live SIMPLAccess processors (signals, debugger, IPT -P:<slot>, PROGLOAD) via MCP ?profile=simpl. For greenfield SIMPL+ (.usp) or SIMPL# (.clz) creation/signing, use `crestron-simplplus-simplsharp`."
 ---
 
 # Crestron SIMPL Engineering
@@ -18,7 +18,7 @@ Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the
 2. **Processor boundaries**:
    - Confirm exact target processor UUID, model, project, and active program slots before any write.
    - Pin read-only/blocked targets via `INFINITY_READONLY_PIDS` / `INFINITY_FORBIDDEN_PIDS` when using `scripts/mcp_simpl_lab.py`.
-   - AI writes and `ib_console_write` (`PROGRESET`, `PROGLOAD`, `REBOOT`) require `projects.ai_read_only = false` (enforced for `ibk_` API-key clients; human Cloud UI unaffected).
+   - AI writes and `ib_console_write` (`PROGRESET`, `PROGLOAD`, `REBOOT`) require an effectively writable project (unlock via `ib_projects_write(action="set_ai_read_only")` with `owner`/`admin` + `confirmProjectName`; 24h sliding auto-relock). Safe read queries including `IPT -P:<slot>` work while read-only.
    - Use an isolated lab slot (e.g. `/program03`) for new `.lpz` experiments before touching production/main slots.
 3. **No auto-retry on `202` / `PROGLOAD`**: `signal_write` returns `202` (`retrySafe: false`); `PROGLOAD -P:<slot>` disconnect means unknown outcome until verified. Always re-upload the sidecar `.zig` after `PROGLOAD`.
 4. **Cross-slot IP-ID hygiene**: before assigning any Ethernet device IP-ID on a multi-slot processor, check `IPT -P:<slot>` on **all** slots (`Exclusive device` collision leaves `IPT` as `NOT REG`).

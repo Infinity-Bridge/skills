@@ -1,6 +1,6 @@
 # Lutron Integration Reference (HomeWorks QSX / LEAP)
 
-Covers the **InfinityBridge.Main** Lutron LEAP integration (`/api/lutron/*`), verified against `crestron/home-driver/Drivers/InfinityBridge.Main/Integrations/Lutron/{ApiHandler.cs,Api/*.cs}` and `crestron/home-driver/API/Lutron/`.
+Covers the **InfinityBridge.Main** Lutron LEAP integration (`/api/lutron/*`, HomeWorks QSX).
 
 > **Read-only overview preset:** `ib_webdriver_read(preset="lutron_overview")` fetches the deduplicated default paths through the shared max-2/`pid` queue:
 > - Default (`includeDetails` omitted/`false`): `/api/lutron/state` and `/api/lutron/commissioning/processors` (`LUTRON_OVERVIEW_PATHS`).
@@ -38,7 +38,7 @@ Covers the **InfinityBridge.Main** Lutron LEAP integration (`/api/lutron/*`), ve
 | `/api/lutron/timeclockevents` | — | Discovered timeclock events with schedules, astronomic offsets, dates, exceptions, and `isEnabled`. |
 | `/api/lutron/variables` | — | Discovered Lutron variables with states, `activeStateHref`, `isVacationMode`, `isSecurityMode`. |
 
-> **Admission note:** `GET /api/lutron/autosync/config` exists in `AutoSyncApi.cs` but is **not** currently in `cloud/src/lib/processorHomeHttpAdmission.ts`. Use `autoSync` inside `GET /api/lutron/state` when reading via Cloud proxy.
+> **Admission note:** `GET /api/lutron/autosync/config` is not exposed through the Cloud HTTP proxy allowlist. Use `autoSync` inside `GET /api/lutron/state` when reading via Cloud proxy.
 
 ---
 
