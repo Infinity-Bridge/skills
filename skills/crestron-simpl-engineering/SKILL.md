@@ -1,0 +1,58 @@
+---
+name: crestron-simpl-engineering
+version: 1.1.0
+license: MIT
+compatibility: "Local .smw/.usp/.umc workflows are standalone (Windows + Crestron SIMPL Windows / SPlusCC / CmSmplLt + Python 3.10+ stdlib). Live SIMPLAccess ops optionally use InfinityBridge MCP (?profile=simpl)."
+description: "Author, edit, compile, validate, deploy, and debug Crestron SIMPL Windows programs (.smw), SIMPL+ modules (.usp/.ush), SIMPL# libraries (.clz), user symbol libraries (.umc/.cmc), and live SIMPLAccess processors via InfinityBridge MCP (?profile=simpl)."
+---
+
+# Crestron SIMPL Engineering
+
+> **Standalone local engineering:** Inspecting, editing, validating, compiling (`.smw`, `.usp`, `.umc`/`.cmc`), and inspecting `.lpz` artifacts work **100% locally without InfinityBridge**. InfinityBridge MCP (`?profile=simpl`) is only required for live remote `SIMPLAccess` signals, debugger watch, uploads, and `PROGLOAD`.
+
+Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=simpl`). For general fleet/project operations use `infinitybridge-field-ops` (`/skills/infinitybridge-field-ops/manifest.json`); for Crestron Home OS `4.12+`, CWS v2, and WebDriver `:4490` use `crestron-home-engineering` (`/skills/crestron-home-engineering/manifest.json`); for standalone SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.sln`/`.csproj`/`.clz`) authoring and custom 3-Series build/signing scripts use `crestron-simplplus-simplsharp` (`/skills/crestron-simplplus-simplsharp/manifest.json`).
+
+## Safety & Hardware Guardrails
+
+1. **Resolve credentials from env/DPAPI only**: `INFINITY_API_KEY` or `%USERPROFILE%\.infinitybridge\agent-api-key.dpapi` (PowerShell `ConvertTo-SecureString` hex). Never print, log, or commit secrets.
+2. **Processor boundaries**:
+   - Confirm exact target processor UUID, model, project, and active program slots before any write.
+   - Pin read-only/blocked targets via `INFINITY_READONLY_PIDS` / `INFINITY_FORBIDDEN_PIDS` when using `scripts/mcp_simpl_lab.py`.
+   - AI writes and `ib_console_write` (`PROGRESET`, `PROGLOAD`, `REBOOT`) require `projects.ai_read_only = false` (enforced for `ibk_` API-key clients; human Cloud UI unaffected).
+   - Use an isolated lab slot (e.g. `/program03`) for new `.lpz` experiments before touching production/main slots.
+3. **No auto-retry on `202` / `PROGLOAD`**: `signal_write` returns `202` (`retrySafe: false`); `PROGLOAD -P:<slot>` disconnect means unknown outcome until verified. Always re-upload the sidecar `.zig` after `PROGLOAD`.
+4. **Cross-slot IP-ID hygiene**: before assigning any Ethernet device IP-ID on a multi-slot processor, check `IPT -P:<slot>` on **all** slots (`Exclusive device` collision leaves `IPT` as `NOT REG`).
+5. **Never claim hardware acceptance from a green compile**: local build + validation proves artifact integrity only.
+
+## End-to-End Workflow
+
+1. **Inspect & design**:
+   - Check local Crestron paths and compiler versions in [references/local-toolchain.md](references/local-toolchain.md).
+   - Inspect existing `.smw` programs with `python scripts/smw_tool.py inspect <file.smw>`.
+2. **Author modules & libraries**:
+   - SIMPL+ (`.usp` -> `.ush`) & SIMPL# (`.clz`, CF 3.5 / `net472` + Crestron signing): see [references/simpl-plus-and-sharp.md](references/simpl-plus-and-sharp.md).
+   - Never hand-edit generated `.ush` files; compile once with `SPlusCC.exe \rebuild <abs.usp> \target series3 series4`.
+   - User symbol macros (`.umc`/`.cmc`) and `UserMacro`/`UsrSplus`/`UserDB`: see [references/symbol-libraries-umc-cmc.md](references/symbol-libraries-umc-cmc.md).
+3. **Edit `.smw` deterministically**:
+   - Follow [references/smw-format-and-editing.md](references/smw-format-and-editing.md).
+   - Always edit a working copy, validate `ObjTp` handle uniqueness and folder/pin counts via `scripts/smw_tool.py validate <file.smw>`, or mutate via `CmSmplLt.SmpWinLt` COM x86 STA when adding Crestron DB symbols/devices.
+4. **Compile, triage logs & validate artifact**:
+   - Run `python scripts/compile_simpl.py usp <file.usp>`, `smw <file.smw>`, and `inspect-lpz <file.lpz>`.
+   - On any warning/error, follow the closed compile -> log -> fix loop in [references/compile-error-triage.md](references/compile-error-triage.md).
+   - Inspect `.dip`, `.smft`, `.zig`, and `boot.bt` (`DeviceDBVersion`, embedded `.sig`, and `SourceArchive`) before any upload.
+5. **Deploy, debug & verify live**:
+   - Follow [references/simplaccess-runtime-ops.md](references/simplaccess-runtime-ops.md).
+   - Use `scripts/mcp_simpl_lab.py` or direct `/mcp?profile=simpl` calls: `ib_simpl_read` (`signals`, `programs`, `symbols`, `debugger_watch`), `ib_simpl_write` (`signal_write`, `debugger_set_signal`, `program_upload`), `ib_files_read`/`ib_files_write`, `ib_diagnostics`.
+   - Verify loaded headers with `PROGCOMMENTS:<slot>`, IP table state with `IPT -P:<slot>`, and always send `DBGSIGNAL:<slot> RESET`, `TIME OFF`, `ALL OFF` teardown.
+
+## References & Scripts
+
+- [references/local-toolchain.md](references/local-toolchain.md) — Windows paths, DB versions, `SPlusCC.exe`, `MSBuild`, `CmSmplLt.SmpWinLt`.
+- [references/compile-error-triage.md](references/compile-error-triage.md) — closed compile -> log -> fix loop for `SPlusCC`, `CmSmplLt`, `MSBuild`/`Signer`, and `.lpz`/`boot.bt` failures.
+- [references/smw-format-and-editing.md](references/smw-format-and-editing.md) — `ObjTp` blocks, `Sm`/`Sg`/`Cm` rules, XPanel IP-IDs, `//__serial_reserved__`.
+- [references/simpl-plus-and-sharp.md](references/simpl-plus-and-sharp.md) — `.usp`/`.ush` `_SKIP_` rules, dual-target `SPlusCC`, CF 3.5 `HMACSHA256` & `.clz` packaging.
+- [references/symbol-libraries-umc-cmc.md](references/symbol-libraries-umc-cmc.md) — `.umc`/`.cmc` user modules, `smpwin.ini` folders, `CmSmplLt` module APIs.
+- [references/simplaccess-runtime-ops.md](references/simplaccess-runtime-ops.md) — MCP `?profile=simpl` contracts, WSS frame order, `PROGLOAD` & slot safety.
+- [scripts/smw_tool.py](scripts/smw_tool.py) — inspect, validate, add signals/SIMPL+ modules in `.smw`.
+- [scripts/compile_simpl.py](scripts/compile_simpl.py) — build/verify `.usp`/`.smw` and inspect `.lpz` `boot.bt`.
+- [scripts/mcp_simpl_lab.py](scripts/mcp_simpl_lab.py) — safe MCP CLI runner (DPAPI auth, env target guards).

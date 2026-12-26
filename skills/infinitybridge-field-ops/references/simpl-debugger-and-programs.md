@@ -1,0 +1,104 @@
+# SIMPL Signals, Debugger & Programs (`ib_simpl_read`, `ib_simpl_write`)
+
+Covers **non-Home `SIMPLAccess` processors only** (Crestron Home processors are rejected with `409 simplaccess_required` / `debugger_unsupported_processor`).
+
+> **Scope boundary:** SIMPL Windows `.smw` authoring, symbol libraries (`.umc`/`.cmc`), `.usp`/`.ush`/`.clz` builds, and program compilation live in the companion skill `crestron-simpl-engineering` (`/skills/crestron-simpl-engineering/manifest.json`). `ib_simpl_read` / `ib_simpl_write` operate **already-compiled** programs (`.lpz`/`.cpz` + `.sig`/`.zig`) on live `SIMPLAccess` processors.
+
+---
+
+## 1. Signal Inventory & Writes (`ib_simpl_read` `signals`, `ib_simpl_write` `signal_write`)
+
+Backed by `cloud/src/app/api/processors/[pid]/signals/route.ts`.
+
+### `ib_simpl_read(action="signals")` (`GET /api/processors/{pid}/signals[?refresh=1]`)
+- Requires `product === "simplaccess"`; rejects Crestron Home with `409 simplaccess_required`.
+- Response fields:
+  - `connectionEpoch` (`"<instanceId>:<connectedAt>"` or `null`)
+  - `revision`, `receivedAt`, `online`, `presenceStatus`, `fresh`
+  - `signals[]` (empty if `connectionEpoch` does not match the cached snapshot)
+- Passing `?refresh=1` (or reading when stale) triggers a manual `simplaccess.signals.request` frame over WSS — no periodic polling.
+
+### `ib_simpl_write(action="signal_write")` (`POST /api/processors/{pid}/signals`)
+- Requires `control_command` authorization and `projects.ai_read_only = false` (`403 project_ai_read_only` for `ibk_` API-key / AI clients otherwise).
+- For `signalType === "digital"`, `value` must be numeric `0` or `1` (`400 invalid_signal_value` otherwise).
+- **Strict epoch & writability contract:**
+  1. Processor must be online (`503 processor_offline` / `presence_unverified` otherwise).
+  2. Snapshot must be **fresh** (`409 signal_inventory_stale` if stale).
+  3. Signal must exist in the snapshot with matching `id` + `type` and `writable === true` (`403 signal_not_writable` otherwise).
+  4. `connectionEpoch` is rechecked before dispatch (`409 processor_connection_changed` on reconnect).
+- Returns **`202 Accepted`** `{ requestId, status: "queued" }` — never auto-retry a `202` write.
+
+---
+
+## 2. Compiled Symbol Tables (`.sig` / `.zig`)
+
+Backed by `GET /api/processors/{pid}/debugger/symbols?slot=<1..10>&name=<base>&epoch=<connectionEpoch>` (`cloud/src/app/api/processors/[pid]/debugger/symbols/route.ts`) and parsed client-side with `cloud/src/components/processor/debugger/shared/debugger/sigFormat.ts`.
+
+- Fetches the matching `.sig` or `.zig` from `/programXX/` (1–10) via short-lived primary SFTP session (closed in `finally`).
+- MCP auto-resolves `connectionEpoch` from `/api/processors/{pid}/detail` when omitted, and auto-discovers the unique `.zig`/`.sig` basename in `/programXX/` when `symbolName` is omitted (still rejects absent/ambiguous results).
+- Verifies `connectionEpoch` before and after download (`409 processor_connection_changed` if changed).
+- Limits & headers: max `DEBUGGER_SYMBOLS_LIMIT` (`16 MiB` in browser transport); response header `x-debugger-filename` carries URL-encoded filename (`\.(sig|zig)$/i`).
+- Error codes: `400 invalid_symbols_request`, `404 symbols_not_found`, `409 symbols_ambiguous` / `symbols_file_invalid` / `processor_connection_changed`, `503 processor_offline`.
+- **Binary format (`parseSigBytes`):**
+  - `[LOGOSSIG001.000]` → UTF-16LE labels
+  - `[RLSIG0001]` → UTF-8 labels
+  - Consumes at most **one** header separator (`CRLF`, `CR`, `LF`, or `NUL`) carefully because little-endian record lengths can start with `0x0A`/`0x0D`/`0x00`.
+  - Record layout: `uint16le recordLen` → `(recordLen - 8)` label bytes (null-trimmed, `::` double-colon hex address normalized) → `int32le signalNum` → `uint8 typeByte` (`0=digital`, `1=analog`, `2=serial`, `153=trace`, `160=flag`) → `uint8 flags`.
+  - `.zig` files are ZIP-compressed `.sig` archives — decompress with `fflate` before passing bytes to `parseSigBytes()`.
+
+---
+
+## 3. Live Debugger WSS (`ib_simpl_read` `debugger_watch`, `ib_simpl_write` `debugger_set_signal`)
+
+### Ticket Admission (`GET /api/processors/{pid}/debugger/ticket?slot=<1..10>[&mode=desktop-signal-v1&projectId=&deviceId=]`)
+- Rejects Crestron Home or non-debugger profiles with `409 debugger_unsupported_processor`.
+- Returns `{ ticket (60s JWT), wssUrl, risk: { processorId, slot, product: "simplaccess", hostingSlot, connectionEpoch } }` (or `monitor` scope for `desktop-signal-v1`).
+- `desktop-signal-v1` (`DESKTOP_SIGNAL_MODE` in `cloud/src/lib/licenses.ts`) requires UUID `projectId` + `deviceId`, `routeSource === 'registry'`, `bindingRevision >= 1`, `routingRevision === 0`.
+
+### WebSocket Framing (`wss://<host>/api/ws/processors/{pid}/debugger?ticket=<jwt>&slot=<1..10>`)
+Client → Server JSON frames:
+- `{ type: "init" }` (sent on `open`; retained bounded up to 96 KiB while program lease acquires)
+- `{ type: "data", data: "<base64>" }` (raw console text, ≤ 8192 bytes, buffer ≤ 128 KiB)
+- `{ type: "monitor" }` (starts `DBGSIGNAL:<slot>` stream)
+- `{ type: "stop" }` (sends stop sequence and waits for `debugger_stopped`)
+- `{ type: "ping" }` (heartbeat every ~20 s)
+
+Server → Client JSON frames:
+- `{ type: "status", status: "connected" | "timeout" | "closed", connectionEpoch, executionObservation? }`
+- `{ type: "monitoring" }`
+- `{ type: "data", data: "<base64>" }` (debugger packets & console output; prompt regex `/(?:^|[\r\n])[^\r\n]*>\s*$/`)
+- `{ type: "debugger_execution", slot, connectionEpoch, executionPhase: "observer-ready" | "observer-ended" | "reloading" | "initialized" }`
+- `{ type: "debugger_stopped", stopResult: "not-needed" | "commands-sent" | "unconfirmed" }`
+- `{ type: "error" | "auth_required", error: "<code>" }`
+
+### Start & **Mandatory Clean Shutdown** Commands (`debuggerAdmission.ts` / `webDebuggerLifecycle.ts` / `terminalHub.ts`)
+- **Strict frame ordering (critical):** wait for `{ type: "status", status: "connected" }` after `{ type: "init" }` **before** sending `{ type: "monitor" }`. Wait for `{ type: "monitoring" }` before sending a `desktop-signal-v1` `set_signal` frame. Sending `monitor` or raw `DBGSIGNAL` frames early causes `terminalHub.ts` to close the socket with `1008 invalid_debugger_input`.
+- **Start (server-side on `{ type: "monitor" }`):** `DBGSIGNAL:<slot> RESET\r`, `TIME ON\r`, `ALL SYNC\r`, `ALL ON\r`
+- **Stop (server-side on `{ type: "stop" }`, mandatory on every exit/timeout/error!):**
+  ```text
+  DBGSIGNAL:<slot> RESET\r
+  DBGSIGNAL:<slot> TIME OFF\r
+  DBGSIGNAL:<slot> ALL OFF\r
+  ```
+  Send `{ type: "stop" }` (do **not** send raw `DBGSIGNAL` `{ type: "data" }` frames over `web-debugger`, which rejects them with `1008`) and **wait for `{ type: "debugger_stopped" }` (web) or `{ type: "stopped" }` (`desktop-signal-v1`)** (bounded by `2.5 s`) **BEFORE** calling `ws.close()`, recording `stopResult` and `shutdownConfirmed: boolean` (`stopResult !== "unconfirmed"`).
+- **Bounded watch:** keep `debugger_watch` bounded to **`1000–10000 ms`**.
+
+### Forcing Signals (`ib_simpl_write` `debugger_set_signal` → `desktop-signal-v1`)
+- `web-debugger` only accepts `\r`, `progcomments:<slot>\r`, and `progreset -p:<slot>\r` — raw `SetSignal` commands are rejected with `1008`.
+- `ib_simpl_write(action="debugger_set_signal")` therefore requires `projectId` (or auto-resolved from processor detail) + `deviceId` UUIDs and uses `mode=desktop-signal-v1` with the exact 5-key frame `{ type: "set_signal", requestId (1..0xffffffff), signal (1..0x7fffffff), kind, value }`, waiting for `{ type: "signal_written", requestId }` then `{ type: "stop" }` → `{ type: "stopped" }`.
+- Validated strictly against confirmed `.sig` metadata:
+  - **Digital:** `"0"`, `"1"`, `"pulse"` (`p20`, 20 ms), `"invertPulse"` (`i20`)
+  - **Analog:** unsigned integer `0..65535` (or percentage `0..100%` scaled via `round(p * 65535 / 100)`)
+  - **Serial:** UTF-8 string ≤ 256 bytes, **no control chars** (`<= 0x1F`, `0x7F..0x9F`, `U+2028`, `U+2029`)
+
+---
+
+## 4. Program Inventory & Upload (`ib_simpl_read` `programs`, `ib_simpl_write` `program_upload`)
+
+- **`ib_simpl_read(action="programs")`**: aggregates `simpl-snapshot`, `program-backups` (auto-scoped by `projectId`), and optional `simpl-captures`.
+- **`ib_simpl_write(action="program_upload")`**: uploads a compiled `.lpz`/`.cpz` into `/program01`..`/program10/` via `ib_files_write` SFTP upload. Setting `confirmLoad: true` automatically executes `PROGLOAD -P:<slot>` over the authenticated SSH terminal WebSocket when `projects.ai_read_only = false` and returns `progloadStatus: "executed" | "failed"` + `progloadOutput`. You can also invoke `ib_console_write(action="progload"|"progreset", slot=..., confirm=true)` directly.
+- **Safety rules:**
+  - Always verify slot (`1..10`) and confirm existing program backup before overwriting or loading.
+  - Bare `PROGLOAD` is excluded from safe read-only console commands — use `ib_console_write(action="progload", slot=..., confirm=true)` or `program_upload(confirmLoad=true)` when `projects.ai_read_only = false`.
+  - Never run `PROGLOAD` on production/showroom without explicit operator confirmation.
+  - Never leave a `DBGSIGNAL` watch running — always execute `RESET`, `TIME OFF`, `ALL OFF`.

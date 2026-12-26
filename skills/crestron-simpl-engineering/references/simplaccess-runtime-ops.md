@@ -1,0 +1,24 @@
+# SIMPLAccess Live Operations (`?profile=simpl`)
+
+Endpoint: `https://infinity.homecontrol.cl/mcp?profile=simpl` (add `&readonly=1`, `&pid=<uuid>`, `&lock=1` as needed).
+Auth: `Authorization: Bearer <ibk_...>` resolved in memory from `INFINITY_API_KEY` or `%USERPROFILE%\.infinitybridge\agent-api-key.dpapi` (PowerShell `ConvertTo-SecureString`). Never print or log keys.
+
+## Tool Contracts & Pitfalls
+1. **`ib_simpl_read(action="signals", refresh=true)`**: always pass `refresh=true` before writes; writes fail with `409 signal_inventory_stale` if snapshot is stale.
+2. **`ib_simpl_write(action="signal_write")`**: requires `projects.ai_read_only = false` (`403 project_ai_read_only` otherwise), `signalId`, `signalType` (`digital`|`analog`|`serial`), and **numeric** `0|1` for digital (`400 invalid_signal_value` for non-`0|1`). Returns **`202 Accepted`** (`retrySafe: false`); poll `signals(refresh=true)` instead of retrying.
+3. **`ib_simpl_read(action="symbols")`**: MCP auto-resolves `connectionEpoch` from `/detail` and auto-discovers the unique `.zig`/`.sig` basename in `/programXX/` when omitted. Parses `LOGOSSIG001.000` (UTF-16LE) and `RLSIG0001` (UTF-8), inflating `.zig` via `fflate`.
+4. **`ib_simpl_read(action="programs")`**: fetches `/api/program-backups` for the processor's project.
+5. **`ib_simpl_read(action="debugger_watch")`**: bounded `1000–10000 ms` (use `>= 6000 ms` over Cloud so SSH handshake completes before the timer fires — shorter windows may finish with `stopResult: "not-needed"`). WSS protocol order:
+   - Client sends `{ type: "init" }` on WS open.
+   - Server connects SSH and sends `{ type: "status", status: "connected" }`.
+   - **Only then** client sends `{ type: "monitor" }` -> server sends `DBGSIGNAL:<slot> RESET/TIME ON/ALL SYNC/ALL ON` and `{ type: "monitoring" }`.
+   - Teardown: client sends `{ type: "stop" }` -> server sends `DBGSIGNAL:<slot> RESET/TIME OFF/ALL OFF`, drains SSH, emits `{ type: "debugger_stopped", stopResult }`, and closes.
+6. **`ib_simpl_write(action="debugger_set_signal")`**: `web-debugger` rejects raw `SetSignal` with `1008`. Must use `mode=desktop-signal-v1` with `projectId` + `deviceId` UUIDs and exact 5-key frame `{ type: "set_signal", requestId, signal, kind, value }`, waiting for `signal_written` then `stop` -> `stopped`.
+7. **`ib_diagnostics(action="console")`**: REST `/console` is `home-driver`-only (`409 processor_runtime_action_unavailable` on SIMPLAccess). Cloud MCP routes `SIMPLAccess` `ib_diagnostics(action="console")` via SSH even when `connectionEpoch` is passed (and falls back on `409 processor_runtime_action_unavailable` or `CTP authentication failed`). Bare `PROGLOAD` is excluded from the `52` safe read-only console commands — use `ib_console_write` or `program_upload(confirmLoad=true)`.
+8. **`ib_simpl_write(action="program_upload")`**: uploads `.lpz`/`.cpz` to `/programXX/` via SFTP FileOps (`<= 16 MiB`). When `confirmLoad: true` runs `PROGLOAD -P:<slot>` over SSH (or manually via `GET /api/processors/ticket?includeProcessors=0` -> `wss://<host>/api/ws/processors/{pid}/terminal?ticket=<jwt>`), wait for a **new** `runtimeInstanceId`, **re-upload the `.zig` sidecar** (loading wipes sidecars), and verify `PROGCOMMENTS:<slot>` (`DeviceDB`, `Friendly Name`, compile timestamp) and `IPT -P:<slot>`. Never auto-retry after a mid-load disconnect.
+9. **`ib_console_write`**: operational console tool (`action: console | reboot | progreset | progload`; `confirm: true` required for `reboot`/`progreset`/`progload`) enabled when `projects.ai_read_only = false`. Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied.
+
+## Safety Reminders
+- Check `IPT -P:1..10` across all slots before changing Ethernet device IP-IDs.
+- Use `DBGSIGNAL:<slot> RESET`, `TIME OFF`, `ALL OFF` before closing interactive SSH debugger sessions.
+- Keep production and read-only processor UUIDs configured externally via `INFINITY_FORBIDDEN_PIDS` / `INFINITY_READONLY_PIDS` when calling `scripts/mcp_simpl_lab.py`.
