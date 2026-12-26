@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotent updater for CrestronSkills directly from GitHub.
+"""Idempotent updater for Infinity-Bridge/skills directly from GitHub.
 
 Stdlib-only (Python 3.10+). Downloads the repository zip archive from GitHub
 (branch or tag), verifies extracted files against local directories via SHA-256,
@@ -23,7 +23,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-DEFAULT_REPO = "Infinity-Bridge/CrestronSkills"
+DEFAULT_REPO = "Infinity-Bridge/skills"
 DEFAULT_REF = "main"
 STATE_FILENAME = ".crestron-skills-state.json"
 STATE_SCHEMA_VERSION = 3
@@ -56,7 +56,7 @@ def http_get(url: str, timeout: int = 45, max_bytes: int = MAX_DOWNLOAD_BYTES) -
     req = urllib.request.Request(
         url,
         headers={
-            "User-Agent": "CrestronSkills-Sync/3.0",
+            "User-Agent": "InfinityBridge-Skills-Sync/3.0",
             "Cache-Control": "no-cache",
         },
     )
@@ -214,7 +214,7 @@ def save_state(target_dir: Path, state: dict[str, Any]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Sync CrestronSkills directly from GitHub.")
+    parser = argparse.ArgumentParser(description="Sync Infinity-Bridge/skills directly from GitHub.")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub owner/repo (default: {DEFAULT_REPO})")
     parser.add_argument("--ref", default=DEFAULT_REF, help=f"Branch or tag ref (default: {DEFAULT_REF})")
     parser.add_argument("--tag", action="store_true", help="Treat --ref strictly as a Git tag")

@@ -130,6 +130,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             capture_output=True,
             text=True,
             errors="replace",
+            timeout=600,
         )
         install_log_tail = (proc_in.stdout + "\n" + proc_in.stderr).strip().splitlines()[-15:]
         if proc_in.returncode != 0:
@@ -149,6 +150,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         capture_output=True,
         text=True,
         errors="replace",
+        timeout=600,
     )
     build_tail = (proc_b.stdout + "\n" + proc_b.stderr).strip().splitlines()[-25:]
     ch5z_files = sorted((project_dir / "dist").rglob("*.ch5z"), key=lambda p: p.stat().st_mtime, reverse=True) if (project_dir / "dist").is_dir() else []
@@ -312,8 +314,12 @@ def cmd_backup_panel(args: argparse.Namespace) -> int:
     return 0
 
 
-def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
+MAX_EXTRACT_BYTES = 256 * 1024 * 1024
+
+
+def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path, max_bytes: int = MAX_EXTRACT_BYTES) -> None:
     root = dest.resolve()
+    total = 0
     for info in zf.infolist():
         target = (root / info.filename).resolve()
         if root not in target.parents and target != root:
@@ -321,8 +327,18 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
         if info.is_dir():
             target.mkdir(parents=True, exist_ok=True)
         else:
+            if info.file_size > max_bytes or (total + info.file_size) > max_bytes:
+                raise RuntimeError(f"Archive exceeds {max_bytes} byte extraction limit")
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(zf.read(info))
+            with zf.open(info, "r") as src, target.open("wb") as out:
+                while True:
+                    chunk = src.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise RuntimeError(f"Archive exceeded {max_bytes} byte extraction limit")
+                    out.write(chunk)
 
 
 def _resolve_preview_root(project: str | None, ch5z: str | None, tmp_dir: Path) -> Path:
@@ -575,7 +591,8 @@ $ErrorActionPreference = 'Stop'
 $baseDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cfg = Get-Content -Raw -LiteralPath (Join-Path $baseDir 'pc-config.json') | ConvertFrom-Json
 $appRoot = [System.IO.Path]::GetFullPath((Join-Path $baseDir 'app'))
-$prefix = "http://localhost:$($cfg.listenPort)/"
+$appRootPrefix = $appRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+$prefix = "http://127.0.0.1:$($cfg.listenPort)/"
 $q = "host=$([uri]::EscapeDataString([string]$cfg.host))&port=$($cfg.port)&ipid=$([uri]::EscapeDataString([string]$cfg.ipId))&roomid=$([uri]::EscapeDataString([string]$cfg.roomId))"
 $appUrl = "${prefix}index.html?$q"
 
@@ -621,7 +638,7 @@ try {
     $reqPath = [uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath).TrimStart('/')
     if ([string]::IsNullOrEmpty($reqPath)) { $reqPath = 'index.html' }
     $fullPath = [System.IO.Path]::GetFullPath((Join-Path $appRoot ($reqPath -replace '/', [System.IO.Path]::DirectorySeparatorChar)))
-    if (-not $fullPath.StartsWith($appRoot, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+    if (-not $fullPath.StartsWith($appRootPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
       $ctx.Response.StatusCode = 404
       $ctx.Response.Close()
       continue
@@ -798,6 +815,12 @@ def cmd_preview(args: argparse.Namespace) -> int:
                     if not use_token_proxy:
                         self.send_error(404, "Token proxy not configured")
                         return
+                    sec_fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+                    req_origin = (self.headers.get("Origin") or "").strip().lower()
+                    expected_origin = f"http://{args.listen_host}:{args.listen_port}".lower()
+                    if sec_fetch_site == "cross-site" or (req_origin and req_origin != expected_origin):
+                        self.send_error(403, "Cross-site token request denied")
+                        return
                     try:
                         jwt_bytes = _fetch_crestron_ws_token(args.host, args.user, args.password_env).encode("utf-8")
                     except Exception as exc:
@@ -811,7 +834,6 @@ def cmd_preview(args: argparse.Namespace) -> int:
                         return
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain; charset=utf-8")
-                    self.send_header("Access-Control-Allow-Origin", "*")
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("Content-Length", str(len(jwt_bytes)))
                     self.end_headers()
@@ -860,7 +882,7 @@ def cmd_deploy(args: argparse.Namespace) -> int:
             cmd.insert(2, "-p")
         if args.slow_mode:
             cmd.append("--slow-mode")
-        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=300)
         print(json.dumps({
             "ok": proc.returncode == 0,
             "method": "ch5-cli",

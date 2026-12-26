@@ -177,9 +177,9 @@ Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:
 
 ## 5. Operational Console & SSH Caveats
 
-- **Read-only diagnostics** (`ib_diagnostics(action="console")`): runs the `52` allowlisted safe queries (`VER`, `UPTIME`, `ERRLOG`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, etc.; bare `PROGLOAD` is excluded) even on `ai_read_only = true` projects, with automatic SSH fallback on `CTP authentication failed` or `409 processor_runtime_action_unavailable`.
+- **Read-only diagnostics** (`ib_diagnostics(action="console")`): runs the `56` allowlisted safe queries (`VER`, `UPTIME`, `ERRLOG`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, `IPT -P:<slot>`, etc.; bare `PROGLOAD` is excluded) even on `ai_read_only = true` projects, with automatic SSH fallback on `CTP authentication failed` or `409 processor_runtime_action_unavailable`.
 - **Write console** (`ib_console_write`, requires `ai_read_only = false`):
   - `action: "console"` — allows `ERRLOG CLEAR`, `CH API ...`, `CH LOGGER ...`, `COMPACT`, `NVRAMTEST`, `HOSTNAME`, `TIMEZONE`.
   - `action: "reboot" | "progreset" | "progload"` — requires `confirm: true`.
   - Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied.
-- **`409 ssh_password_expired` & `IBAdmin` auto-finalization**: Cloud automatically finalizes Crestron 4-series `IBAdmin` temporary SSH passwords both at initial provisioning (`driverInfinityAdmSync.ts`) and on first interactive SSH shell (`terminalHub.ts`), persisting the permanent password to the encrypted Cloud vault. `409 ssh_password_expired` remains as a safety guard for non-managed/human accounts — rotate those on the device (or use direct Cloud CWS v2 `rebootController:reboot` with confirmation).
+- **`409 ssh_password_expired` & `IBAdmin` auto-finalization**: Cloud automatically finalizes Crestron 4-series `IBAdmin` temporary SSH passwords both at initial provisioning and on first interactive SSH shell, persisting the permanent password to the encrypted Cloud vault. `409 ssh_password_expired` remains as a safety guard for non-managed/human accounts — rotate those on the device (or use direct Cloud CWS v2 `rebootController:reboot` with confirmation).

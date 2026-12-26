@@ -10,7 +10,7 @@ description: "Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes (rooms, devices, 
 
 > **Standalone reference:** CWS v2 DTOs, confirmation rules, and WebDriver `:4490` architecture guides can be used as standalone engineering references without InfinityBridge. Live remote processor operations require InfinityBridge Cloud MCP (`?profile=home`).
 
-Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use companion skill `infinitybridge-field-ops`; for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering`; for Crestron Construct / CH5 interfaces (`.ch5z`, `.cse2j`/`.chd` contracts, `Csig.*` reserved joins, offline overlay) use `crestron-construct-engineering` (all distributed in `Infinity-Bridge/CrestronSkills`).
+Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use companion skill `infinitybridge-field-ops`; for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering`; for Crestron Construct / CH5 interfaces (`.ch5z`, `.cse2j`/`.chd` contracts, `Csig.*` reserved joins, offline overlay) use `crestron-construct-engineering` (all distributed in `Infinity-Bridge/skills`).
 
 ## Endpoint & Scoping
 

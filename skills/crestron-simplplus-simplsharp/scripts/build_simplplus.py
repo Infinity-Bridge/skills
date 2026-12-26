@@ -81,7 +81,7 @@ def compile_one(spluscc: Path, usp: Path, targets: List[str], clz: Path | None) 
             shutil.copy2(clz, target_clz)
 
     cmd = [str(spluscc), r"\rebuild", str(abs_usp), r"\target", *targets]
-    proc = subprocess.run(cmd, cwd=str(abs_usp.parent), capture_output=True, text=True, errors="replace")
+    proc = subprocess.run(cmd, cwd=str(abs_usp.parent), capture_output=True, text=True, errors="replace", timeout=180)
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     ush = abs_usp.with_suffix(".ush")
 

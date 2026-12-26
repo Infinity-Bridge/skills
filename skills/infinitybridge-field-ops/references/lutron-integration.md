@@ -71,7 +71,7 @@ All write routes acquire lifecycle locking appropriately; most `POST` routes run
 | Zone Mapping & Control | `POST /api/lutron/map`, `map/fade`, `unmap`, `bindings`, `bindings/unmap`, `command`, `cct`, `identify` | `zoneId`, `controllerId`, `bindingId`, `type`, `name`, `sourceAreaName`, `fadeSeconds`, `level`, `position`, `tilt`, `kelvin`, `transitionTime`, `shadeType`, `closingDirection`, `simulatePosition`, `positionTravelTimeSeconds`, `tiltMode`, `enableMicropulseTilt`, `command`, `uxCategory`, `iconId`, `showInHomePage`, `showInRoomPage`, `verifyHome`, `rollback` | `200`, `400`, `404`, `409`, `503` |
 | Scenes, Timeclocks, Variables | `POST /api/lutron/scene`, `timeclock`, `timeclock/toggle`, `timeclock/test`, `variable/set`, `sunrisesunset` | `sceneHref`, `href`, `variableHref`, `stateHref`, `enable`, `date` | `200`, `202`, `400`, `409` |
 
-> **Not currently in Cloud proxy allowlist (`processorHomeHttpAdmission.ts`):** `POST /api/lutron/autosync/{config,preview,run,unignore}`, `POST /api/lutron/occupancy/{map,unmap}`, `POST /api/lutron/button/command`, `POST /api/lutron/raw`, and `POST /api/lutron/reboot`. Use local LAN WebDriver `:4490` via Proxy GPUI (`route="proxy_lan"`) only when `projects.ai_read_only = false` and explicitly authorized; never invoke `reboot` via MCP.
+> **Not currently in Cloud proxy allowlist:** `POST /api/lutron/autosync/{config,preview,run,unignore}`, `POST /api/lutron/occupancy/{map,unmap}`, `POST /api/lutron/button/command`, `POST /api/lutron/raw`, and `POST /api/lutron/reboot`. Use local LAN WebDriver `:4490` via Proxy GPUI (`route="proxy_lan"`) only when `projects.ai_read_only = false` and explicitly authorized; never invoke `reboot` via MCP.
 
 ---
 

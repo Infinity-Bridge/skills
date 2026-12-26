@@ -4,7 +4,7 @@ Use this reference when reading or modifying InfinityBridge Main's local WebDriv
 
 ## Transport & Queue Guarantees
 
-The MCP `processor-queue.ts` automatically enforces:
+The MCP request queue automatically enforces:
 
 - **Max 2 concurrent requests per `pid`** to protect Crestron 4-series HTTP threads.
 - **Auto-pagination anti-413**: keeps responses comfortably below the Cloud proxy gzip ceiling (`< 184 KiB`).
@@ -34,7 +34,7 @@ The MCP `processor-queue.ts` automatically enforces:
 
 ## Integrations Catalog (`:4490`)
 
-> Route allowlists below reflect Cloud proxy admission (`processorHomeHttpAdmission.ts`). Endpoints marked **local-only** exist on `:4490` via `route="proxy_lan"` but are not forwarded through the Cloud proxy.
+> Route allowlists below reflect Cloud proxy admission rules. Endpoints marked **local-only** exist on `:4490` via `route="proxy_lan"` but are not forwarded through the Cloud proxy.
 
 For dedicated guides, see [lutron-integration.md](lutron-integration.md) (Lutron HomeWorks QSX), [ir-thermostats-and-files.md](ir-thermostats-and-files.md) (`.ir` files & IR thermostats), and `crestron-home-engineering` (`references/home-webdriver-drivers-and-ops.md` for the 9 Logic Blocks).
 

@@ -29,16 +29,16 @@ Always use **Contract Extender names** (`Comp.Signal`) for project controls and 
 
 ```js
 // Types: 'b' (boolean), 'n' (number/analog 0..65535), 's' (string), 'o' (object)
-CrComLib.publishEvent('b', 'TP1.Lighting.SceneEvening_Press', true);
-CrComLib.publishEvent('b', 'TP1.Lighting.SceneEvening_Press', false);
-CrComLib.publishEvent('n', 'TP1.Audio.Volume_Set', 32768);
-CrComLib.publishEvent('s', 'TP1.Search.Query', 'Jazz');
+CrComLib.publishEvent('b', 'Lighting.Scene_Evening_press', true);
+CrComLib.publishEvent('b', 'Lighting.Scene_Evening_press', false);
+CrComLib.publishEvent('n', 'Audio.Vol_lvl_set', 32768);
+CrComLib.publishEvent('s', 'Search.Query_txt', 'Jazz');
 
-const subId = CrComLib.subscribeState('b', 'TP1.Lighting.SceneEvening_Fb', (val) => {
+const subId = CrComLib.subscribeState('b', 'Lighting.Scene_Evening_fb', (val) => {
   el.classList.toggle('is-active', Boolean(val));
 });
 // On view destroy:
-CrComLib.unsubscribeState('b', 'TP1.Lighting.SceneEvening_Fb', subId);
+CrComLib.unsubscribeState('b', 'Lighting.Scene_Evening_fb', subId);
 ```
 
 ## 4. 70-Series / 80-Series Chromium Performance Best Practices

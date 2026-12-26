@@ -2,7 +2,7 @@
 
 Covers **non-Home `SIMPLAccess` processors only** (Crestron Home processors are rejected with `409 simplaccess_required` / `debugger_unsupported_processor`).
 
-> **Scope boundary:** SIMPL Windows `.smw` authoring, symbol libraries (`.umc`/`.cmc`), `.usp`/`.ush`/`.clz` builds, and program compilation live in companion skill `crestron-simpl-engineering` (`Infinity-Bridge/CrestronSkills`). `ib_simpl_read` / `ib_simpl_write` operate **already-compiled** programs (`.lpz`/`.cpz` + `.sig`/`.zig`) on live `SIMPLAccess` processors.
+> **Scope boundary:** SIMPL Windows `.smw` authoring, symbol libraries (`.umc`/`.cmc`), `.usp`/`.ush`/`.clz` builds, and program compilation live in companion skill `crestron-simpl-engineering` (`Infinity-Bridge/skills`). `ib_simpl_read` / `ib_simpl_write` operate **already-compiled** programs (`.lpz`/`.cpz` + `.sig`/`.zig`) on live `SIMPLAccess` processors.
 
 ---
 
@@ -71,8 +71,8 @@ Server → Client JSON frames:
 - `{ type: "debugger_stopped", stopResult: "not-needed" | "commands-sent" | "unconfirmed" }`
 - `{ type: "error" | "auth_required", error: "<code>" }`
 
-### Start & **Mandatory Clean Shutdown** Commands (`debuggerAdmission.ts` / `webDebuggerLifecycle.ts` / `terminalHub.ts`)
-- **Strict frame ordering (critical):** wait for `{ type: "status", status: "connected" }` after `{ type: "init" }` **before** sending `{ type: "monitor" }`. Wait for `{ type: "monitoring" }` before sending a `desktop-signal-v1` `set_signal` frame. Sending `monitor` or raw `DBGSIGNAL` frames early causes `terminalHub.ts` to close the socket with `1008 invalid_debugger_input`.
+### Start & **Mandatory Clean Shutdown** Commands
+- **Strict frame ordering (critical):** wait for `{ type: "status", status: "connected" }` after `{ type: "init" }` **before** sending `{ type: "monitor" }`. Wait for `{ type: "monitoring" }` before sending a `desktop-signal-v1` `set_signal` frame. Sending `monitor` or raw `DBGSIGNAL` frames early causes the server to close the socket with `1008 invalid_debugger_input`.
 - **Start (server-side on `{ type: "monitor" }`):** `DBGSIGNAL:<slot> RESET\r`, `TIME ON\r`, `ALL SYNC\r`, `ALL ON\r`
 - **Stop (server-side on `{ type: "stop" }`, mandatory on every exit/timeout/error!):**
   ```text

@@ -10,7 +10,7 @@ description: "Edit, validate, compile, and triage Crestron SIMPL Windows program
 
 > **Standalone local engineering:** Inspecting, editing, validating, compiling (`.smw`, `.usp`, `.umc`/`.cmc`), and inspecting `.lpz` artifacts work **100% locally without InfinityBridge**. InfinityBridge MCP (`?profile=simpl`) is only required for live remote `SIMPLAccess` signals, debugger watch, uploads, and `PROGLOAD`.
 
-Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=simpl`). For general fleet/project operations use `infinitybridge-field-ops`; for Crestron Home OS `4.12+`, CWS v2, and WebDriver `:4490` use `crestron-home-engineering`; for standalone SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.sln`/`.csproj`/`.clz`) authoring and custom 3-Series build/signing scripts use `crestron-simplplus-simplsharp` (all distributed in `Infinity-Bridge/CrestronSkills`).
+Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=simpl`). For general fleet/project operations use `infinitybridge-field-ops`; for Crestron Home OS `4.12+`, CWS v2, and WebDriver `:4490` use `crestron-home-engineering`; for standalone SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.sln`/`.csproj`/`.clz`) authoring and custom 3-Series build/signing scripts use `crestron-simplplus-simplsharp` (all distributed in `Infinity-Bridge/skills`).
 
 ## Safety & Hardware Guardrails
 

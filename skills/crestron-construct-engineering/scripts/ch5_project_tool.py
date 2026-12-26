@@ -792,6 +792,8 @@ def cmd_scaffold(args: argparse.Namespace) -> int:
             tpl_bytes = z.read(tpl_entry)
 
     out_root = out_dir.resolve()
+    max_extract_bytes = 256 * 1024 * 1024
+    extracted_total = 0
     with zipfile.ZipFile(io.BytesIO(tpl_bytes)) as tz:
         for info in tz.infolist():
             target = (out_root / info.filename).resolve()
@@ -800,8 +802,18 @@ def cmd_scaffold(args: argparse.Namespace) -> int:
             if info.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
             else:
+                if info.file_size > max_extract_bytes or (extracted_total + info.file_size) > max_extract_bytes:
+                    raise RuntimeError(f"Template archive exceeds {max_extract_bytes} byte extraction limit")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(tz.read(info))
+                with tz.open(info, "r") as src, target.open("wb") as out:
+                    while True:
+                        chunk = src.read(65536)
+                        if not chunk:
+                            break
+                        extracted_total += len(chunk)
+                        if extracted_total > max_extract_bytes:
+                            raise RuntimeError(f"Template archive exceeded {max_extract_bytes} byte extraction limit")
+                        out.write(chunk)
 
     join_mode = getattr(args, "join_mode", "contract")
     contract_res: dict[str, Any] | None = None

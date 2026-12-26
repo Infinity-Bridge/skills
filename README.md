@@ -1,4 +1,4 @@
-# CrestronSkills
+# Infinity-Bridge/skills
 
 Open collection of **AI Agent Skills** for Crestron engineering and field operations. Compatible with **Claude Code**, **Codex CLI**, **OpenCode**, **Cursor**, **Antigravity**, and any client supporting the [Agent Skills](https://agentskills.io) standard (`SKILL.md` + `references/` + `scripts/`).
 
@@ -25,11 +25,11 @@ Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` ac
 
 | Skill | Version | Works without InfinityBridge? | Requirements | Included CLI scripts (stdlib Python) |
 |---|---|---|---|---|
-| [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.2.0` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
+| [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.2.1` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
 | [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.5.0` | **Yes — local `.smw`, all 4 extender families (Device/`Helpers6`, `.chd`, `.sgd`, `.dsj`), compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `extender_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
 | [`crestron-construct-engineering`](skills/crestron-construct-engineering/SKILL.md) | `1.3.0` | **Yes — local scaffold, Contract Extenders (`.cse2j`/`CheckChdIntegrity`-compliant `.chd`) + numeric/hybrid legacy joins, signal nomenclature, `Csig.*` reserved joins, offline overlay, theming, `.ch5z` build, PC preview/export & `.smw` multi-panel audit work standalone.** | Node 20/24 (or Construct bundled Node) + Python 3.10+ | `ch5_project_tool.py`, `ch5_build_deploy.py`, `ch5_multipanel_check.py` |
 | [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.2.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
-| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.3.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
+| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.3.1` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
 
 ---
 
@@ -41,14 +41,14 @@ Installs each skill directory complete with `SKILL.md`, `references/*.md`, and `
 
 ```bash
 # Install all 5 skills (auto-detects installed agents)
-npx skills add Infinity-Bridge/CrestronSkills
+npx skills add Infinity-Bridge/skills
 
 # Install only the standalone engineering skills (no InfinityBridge required)
-npx skills add Infinity-Bridge/CrestronSkills --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+npx skills add Infinity-Bridge/skills --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 
 # Target specific agent(s) explicitly
-npx skills add Infinity-Bridge/CrestronSkills --agent antigravity --agent opencode
-npx skills add Infinity-Bridge/CrestronSkills --agent claude-code --agent codex
+npx skills add Infinity-Bridge/skills --agent antigravity --agent opencode
+npx skills add Infinity-Bridge/skills --agent claude-code --agent codex
 ```
 
 ### Option 2: Direct GitHub Sync / No Node or Git (`sync_skills.py`)
@@ -57,7 +57,7 @@ Stdlib-only Python **3.10+** updater that pulls directly from GitHub, verifies S
 
 ```powershell
 # Download the updater
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/CrestronSkills/main/scripts/sync_skills.py" -OutFile sync_skills.py
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/skills/main/scripts/sync_skills.py" -OutFile sync_skills.py
 
 # Install all skills into ~/.agents/skills (override destination with --target <dir>)
 python sync_skills.py
@@ -66,7 +66,7 @@ python sync_skills.py
 python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.3.0 --tag
+python sync_skills.py --ref v1.4.0 --tag
 ```
 
 ---
@@ -142,7 +142,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.3.0 --tag
+python sync_skills.py --ref v1.4.0 --tag
 ```
 
 ---
@@ -257,7 +257,7 @@ After reloading your client, verify connectivity by calling `ib_fleet_read(scope
 ## Repository Layout
 
 ```text
-CrestronSkills/
+skills/
 ├── README.md
 ├── LICENSE
 ├── scripts/
@@ -272,4 +272,4 @@ CrestronSkills/
 
 ## Versioning & Source of Truth
 
-This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all five skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.
+This repository (`Infinity-Bridge/skills`) is the **single source of truth** for all 5 skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.

@@ -59,7 +59,7 @@ File JSON fields include: `id`/`fileId`, `originalName`/`fileName`, `storedName`
 
 ### 1.4 Room Assignment Workflow (Organizer)
 
-When creating a thermostat with a room target, assign it via `ib_webdriver_mutate` using the Organizer endpoints (allowlisted in `processorHomeHttpAdmission.ts`):
+When creating a thermostat with a room target, assign it via `ib_webdriver_mutate` using the Cloud-allowlisted Organizer endpoints:
 1. `GET /api/organizer/locations` — resolve `roomId` (positive integer) from `roomName`.
 2. `POST /api/organizer/components/{controllerId}/assignment` — assign the created thermostat controller ID to the resolved room.
 3. Read back `GET /api/organizer/components/{controllerId}/assignment?roomId=<id>` or thermostat `chRoomPath` / `roomSyncStatus` to confirm placement.
@@ -80,12 +80,12 @@ When creating a thermostat with a room target, assign it via `ib_webdriver_mutat
   ```
 - Every file call passes header `x-sftp-session: <sessionId>`.
 - **Always close the session in `finally`** via `DELETE /api/processors/{pid}/sftp/session` with `x-sftp-session`.
-- Auth errors mapped by `nativeFileRequest.ts`: `409 native_session_required`, `403 forbidden`, `401 authentication_failed`, `426 binary_upgrade_required`, `503 processor_offline`, `502 native_connection_failed`.
+- Auth errors mapped by the backend: `409 native_session_required`, `403 forbidden`, `401 authentication_failed`, `426 binary_upgrade_required`, `503 processor_offline`, `502 native_connection_failed`.
 - Never expose or log vaulted passwords or session secrets.
 
 ### 2.2 `PROTECTED_REMOTE_PATH_PREFIXES` (Hard-Denied)
 
-Defined in `cloud/packages/contracts/src/files.ts` (`isProtectedRemotePath()`):
+Defined by the InfinityBridge FileOps contract (`isProtectedRemotePath()`):
 - `Data/ThirdParty/InfinityBridge`
 - `/Data/ThirdParty/InfinityBridge`
 - `InfinityBridgeIpc`

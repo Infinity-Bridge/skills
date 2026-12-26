@@ -25,7 +25,7 @@ Run and verify the **exact compiled `.ch5z` artifact** from your PC against the 
 
 ## 2. Mandatory Backup-Before-Deploy Protocol
 
-**Never deploy a `.ch5z` to an existing production or showroom touch screen without saving a verified backup first:**
+**Never deploy a `.ch5z` to an existing production or commissioned touch screen without saving a verified backup first:**
 
 ```powershell
 # Resolve panel password from env only (never pass plaintext passwords on CLI or commit to files)
@@ -95,10 +95,10 @@ Package the verified `.ch5z` for end users who want to run the interface directl
 - **Standalone portable bundle (`--mode standalone`, zero Node/Python required on Windows)**:
   ```powershell
   python scripts/ch5_build_deploy.py export-pc `
-    --ch5z .\dist\prod\demoshowroomui.ch5z `
+    --ch5z .\dist\prod\shell-template.ch5z `
     --host <processor-ip> `
     --ipid 0x11 `
-    --name DemoShowroomUI `
+    --name MyRoomUI `
     --out .\dist\pc `
     --zip
   ```
@@ -106,7 +106,7 @@ Package the verified `.ch5z` for end users who want to run the interface directl
 - **Hosted WebXPanel shortcut (`--mode webxpanel`)**:
   ```powershell
   python scripts/ch5_build_deploy.py export-pc `
-    --ch5z .\dist\prod\demoshowroomui.ch5z `
+    --ch5z .\dist\prod\shell-template.ch5z `
     --host <processor-ip> `
     --ipid 0x11 `
     --mode webxpanel `
