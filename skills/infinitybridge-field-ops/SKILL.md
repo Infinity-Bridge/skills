@@ -8,7 +8,7 @@ compatibility: "Requires InfinityBridge Cloud MCP (/mcp) + INFINITY_API_KEY; opt
 
 # InfinityBridge Field Ops
 
-Use this skill when operating Crestron Home / SIMPL processors through the InfinityBridge MCP server (`/mcp`). For dedicated Crestron Home OS `4.12+` CWS v2 DTOs, confirmation gates, and commissioning recipes, fetch `crestron-home-engineering` (`/skills/crestron-home-engineering/manifest.json`). For local Windows SIMPL Windows engineering (`.smw`, compile-error triage, `.umc`/`.cmc`, `CmSmplLt`, and Python helpers), fetch `crestron-simpl-engineering` (`/skills/crestron-simpl-engineering/manifest.json`). For standalone SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.sln`/`.csproj`/`.clz`) creation and custom 3-Series compilation/signing scripts, fetch `crestron-simplplus-simplsharp` (`/skills/crestron-simplplus-simplsharp/manifest.json`).
+Use this skill when operating Crestron Home / SIMPL processors through the InfinityBridge MCP server (`/mcp`). For dedicated Crestron Home OS `4.12+` CWS v2 DTOs, confirmation gates, and commissioning recipes, use `crestron-home-engineering`. For local Windows SIMPL Windows engineering (`.smw`, compile-error triage, `.umc`/`.cmc`, `CmSmplLt`, and Python helpers), use `crestron-simpl-engineering`. For standalone SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.sln`/`.csproj`/`.clz`) creation and custom 3-Series compilation/signing scripts, use `crestron-simplplus-simplsharp` (all distributed in `Infinity-Bridge/CrestronSkills`).
 
 ## Optional `/mcp` Endpoint Query Params (Multi-Processor Scoping)
 

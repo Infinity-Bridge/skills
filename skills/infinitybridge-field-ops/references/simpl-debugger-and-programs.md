@@ -2,7 +2,7 @@
 
 Covers **non-Home `SIMPLAccess` processors only** (Crestron Home processors are rejected with `409 simplaccess_required` / `debugger_unsupported_processor`).
 
-> **Scope boundary:** SIMPL Windows `.smw` authoring, symbol libraries (`.umc`/`.cmc`), `.usp`/`.ush`/`.clz` builds, and program compilation live in the companion skill `crestron-simpl-engineering` (`/skills/crestron-simpl-engineering/manifest.json`). `ib_simpl_read` / `ib_simpl_write` operate **already-compiled** programs (`.lpz`/`.cpz` + `.sig`/`.zig`) on live `SIMPLAccess` processors.
+> **Scope boundary:** SIMPL Windows `.smw` authoring, symbol libraries (`.umc`/`.cmc`), `.usp`/`.ush`/`.clz` builds, and program compilation live in companion skill `crestron-simpl-engineering` (`Infinity-Bridge/CrestronSkills`). `ib_simpl_read` / `ib_simpl_write` operate **already-compiled** programs (`.lpz`/`.cpz` + `.sig`/`.zig`) on live `SIMPLAccess` processors.
 
 ---
 

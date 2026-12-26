@@ -1,6 +1,6 @@
 # SIMPL+ (`.usp`/`.ush`) & SIMPL# (`.clz`) Engineering
 
-> Full authoring guides, `.sln`/`.csproj` templates, custom 3-Series build/signing architecture (without VS2008), and standalone CLI builders (`new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py`) live in companion pack **`crestron-simplplus-simplsharp`** (`/skills/crestron-simplplus-simplsharp/manifest.json`). Keep this page as the quick checklist inside `.smw` workflows.
+> Full authoring guides, `.sln`/`.csproj` templates, custom 3-Series build/signing architecture (without VS2008), and standalone CLI builders (`new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py`) live in companion skill **`crestron-simplplus-simplsharp`** (`Infinity-Bridge/CrestronSkills`). Keep this page as the quick checklist inside `.smw` workflows.
 
 ## SIMPL+ Rules That Prevent Build & Runtime Failures
 - Treat `<module>.usp` as canonical source (CRLF, ASCII headers). **Never** hand-edit `.ush`.

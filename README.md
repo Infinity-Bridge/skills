@@ -35,19 +35,21 @@ Update installed skills later:
 npx skills update
 ```
 
-### Option 2: Direct HTTP Mirror / No Node or Git (`sync_skills.py`)
+### Option 2: Direct GitHub Download / No Node or Git (`sync_skills.py`)
 
-If you are on a workstation without Node/Git (or want SHA-256-verified mirror updates that remove orphaned files automatically), use the bundled updater backed by `https://infinity.homecontrol.cl/skills/manifest.json`:
+If you are on a workstation without Node/Git (or want SHA-256-verified updates that remove orphaned files automatically), use the bundled stdlib updater pulling directly from GitHub:
 
 ```powershell
+# Download the standalone updater
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/CrestronSkills/main/scripts/sync_skills.py" -OutFile sync_skills.py
+
 # Check for updates without modifying local files (exit 1 if outdated)
-python scripts/sync_skills.py --check
+python sync_skills.py --check
 
-# Install or update all skills into ~/.agents/skills
-python scripts/sync_skills.py
+# Install or update all skills from main (or pin a release with --ref v1.2.0 --tag)
+python sync_skills.py
 
-# Or download the standalone updater directly from the mirror
-Invoke-WebRequest -Uri "https://infinity.homecontrol.cl/skills/sync.py" -OutFile sync_skills.py
+# Install only the standalone SIMPL engineering skills
 python sync_skills.py --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 ```
 
@@ -100,6 +102,6 @@ CrestronSkills/
     └── infinitybridge-field-ops/
 ```
 
-## Versioning & Mirroring
+## Versioning & Source of Truth
 
-Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`). Updates land here first, tagged with Git releases, and are mirrored at `https://infinity.homecontrol.cl/skills/manifest.json` for web onboarding and environments without Node/Git.
+This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all four skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and repository releases are published as immutable Git tags on GitHub.

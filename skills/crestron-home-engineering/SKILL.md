@@ -10,7 +10,7 @@ description: "Configure, audit, automate, and troubleshoot Crestron Home OS (4.1
 
 > **Standalone reference:** CWS v2 DTOs, confirmation rules, and WebDriver `:4490` architecture guides can be used as standalone engineering references without InfinityBridge. Live remote processor operations require InfinityBridge Cloud MCP (`?profile=home`).
 
-Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use `infinitybridge-field-ops` (`/skills/infinitybridge-field-ops/manifest.json`); for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering` (`/skills/crestron-simpl-engineering/manifest.json`).
+Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use companion skill `infinitybridge-field-ops`; for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering` (all distributed in `Infinity-Bridge/CrestronSkills`).
 
 ## Endpoint & Scoping
 
