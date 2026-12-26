@@ -23,6 +23,8 @@ Always follow a closed loop when compiling Crestron artifacts:
 - **`SWIN103` (`cnctrldb22000.mdb`)**: Crestron DB/DeviceDB COM environment failed to load -> launch in **32-bit x86 STA** PowerShell (`SysWOW64\WindowsPowerShell\v1.0\powershell.exe -STA`) and run `InitSmpWinLite()` + `ReloadTheLibrariesWithOptions(0, 1, $projDir)` before `openProgram()`.
 - **`compileRc=3` / `LGCMCVT294 Program contains incomplete symbols`**:
   - Unwired `STRING_INPUT` (e.g. optional `Device_ID$`/`Device_Name$`) -> tie to a shared `//__serial_reserved__` (`SgTp=4`) signal.
+  - Device Extenders (`IsDvcExt=True`, e.g., `SmC=633`) missing `n1I`/`n1O` (for `MinVariable*` definitions) or carrying an erroneous `mP=1` when `NumFixedParams=0` -> add/verify with `scripts/extender_tool.py add-device-extender` & `catalog --extender <code>`.
+  - Uncompiled fabricated `ObjTp=CHD` symbols (`CF=1`) or `GUI Extenders need resynced` / duplicate `Control Join Id` -> validate `.chd` with `scripts/extender_tool.py diff-chd`, snapshot via `snapshot-chd`, run native sync in SIMPL Windows (`ALT + U` *Manage/Sync GUI Extenders*), then `verify-sync`.
   - Missing `XPanel` `O*` outputs or `P*` parameter entries -> verify `doCompletenessCheck($symHandle)` returns `2` (`complete=2`) for every symbol before calling `compile(0)`.
   - Unused `_SKIP_` mismatch between `.smw` and regenerated `.ush` -> re-inspect `.ush` cue order and re-align `I*`/`O*`/`P*`.
 - **`System.IO.Compression.FileSystem` throws `ArgumentOutOfRangeException`**: Crestron hooked `AssemblyResolve` inside the PowerShell process after `InitSmpWinLite()`. Inspect `.lpz` in a separate Python process (`compile_simpl.py inspect-lpz`).

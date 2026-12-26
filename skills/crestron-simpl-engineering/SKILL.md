@@ -1,9 +1,9 @@
 ---
 name: crestron-simpl-engineering
-version: 1.3.0
+version: 1.5.0
 license: MIT
 compatibility: "Local .smw/.usp/.umc workflows are standalone (Windows + Crestron SIMPL Windows / SPlusCC / CmSmplLt + Python 3.10+ stdlib). Live SIMPLAccess ops optionally use InfinityBridge MCP (?profile=simpl)."
-description: "Edit, validate, compile, and triage Crestron SIMPL Windows programs (.smw, .lpz, .umc/.cmc) via CmSmplLt and operate live SIMPLAccess processors (signals, debugger, IPT -P:<slot>, PROGLOAD) via MCP ?profile=simpl. For greenfield SIMPL+ (.usp) or SIMPL# (.clz) creation/signing, use `crestron-simplplus-simplsharp`."
+description: "Edit, validate, compile, and triage Crestron SIMPL Windows programs (.smw, .lpz, .umc/.cmc) via CmSmplLt, import/sync CH5 Contract Extenders (.chd) from Crestron Construct, and operate live SIMPLAccess processors (signals, debugger, IPT -P:<slot>, PROGLOAD) via MCP ?profile=simpl. For greenfield SIMPL+ (.usp) or SIMPL# (.clz) creation/signing, use `crestron-simplplus-simplsharp`."
 ---
 
 # Crestron SIMPL Engineering
@@ -36,11 +36,15 @@ Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the
 3. **Edit `.smw` deterministically**:
    - Follow [references/smw-format-and-editing.md](references/smw-format-and-editing.md).
    - Always edit a working copy, validate `ObjTp` handle uniqueness and folder/pin counts via `scripts/smw_tool.py validate <file.smw>`, or mutate via `CmSmplLt.SmpWinLt` COM x86 STA when adding Crestron DB symbols/devices.
-4. **Compile, triage logs & validate artifact**:
+4. **Import & sync CH5 Contract Extenders (`.chd`), Device Extenders, or numeric joins**:
+   - Follow [references/signal-naming-convention.md](references/signal-naming-convention.md) for all signal prefixes/suffixes (`TP1_`, `_press`, `_fb`, `_os`, `_lvl_set`, `_txt_fb`, etc.).
+   - For **all 4 extender families** across any Crestron equipment (`IsDvcExt=True` Device Extenders via `Helpers6`, `.chd` CH5, `.sgd`/`.ced` Smart Graphics, `.dsj` DSP), use `scripts/extender_tool.py` (`catalog`, `inspect-smw`, `add-device-extender`, `diff-chd`, `snapshot-chd`, `verify-sync`) and [references/all-device-extenders.md](references/all-device-extenders.md).
+   - For new Construct / CH5 projects, follow the zero-loss `.chd` import/sync protocol in [references/ch5-contract-extenders.md](references/ch5-contract-extenders.md) (`diff-chd` → `snapshot-chd` → SIMPL Windows `ALT + U` native `Cmiol32.dll` sync → `verify-sync` → `compile_simpl.py smw`). Existing/legacy numeric-join projects (`1..16000`) and hybrid migrations remain fully supported.
+5. **Compile, triage logs & validate artifact**:
    - Run `python scripts/compile_simpl.py usp <file.usp>`, `smw <file.smw>`, and `inspect-lpz <file.lpz>`.
    - On any warning/error, follow the closed compile -> log -> fix loop in [references/compile-error-triage.md](references/compile-error-triage.md).
    - Inspect `.dip`, `.smft`, `.zig`, and `boot.bt` (`DeviceDBVersion`, embedded `.sig`, and `SourceArchive`) before any upload.
-5. **Deploy, debug & verify live**:
+6. **Deploy, debug & verify live**:
    - Follow [references/simplaccess-runtime-ops.md](references/simplaccess-runtime-ops.md).
    - Use `scripts/mcp_simpl_lab.py` or direct `/mcp?profile=simpl` calls: `ib_simpl_read` (`signals`, `programs`, `symbols`, `debugger_watch`), `ib_simpl_write` (`signal_write`, `debugger_set_signal`, `program_upload`), `ib_files_read`/`ib_files_write`, `ib_diagnostics`.
    - Verify loaded headers with `PROGCOMMENTS:<slot>`, IP table state with `IPT -P:<slot>`, and always send `DBGSIGNAL:<slot> RESET`, `TIME OFF`, `ALL OFF` teardown.
@@ -48,11 +52,15 @@ Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the
 ## References & Scripts
 
 - [references/local-toolchain.md](references/local-toolchain.md) — Windows paths, DB versions, `SPlusCC.exe`, `MSBuild`, `CmSmplLt.SmpWinLt`.
+- [references/signal-naming-convention.md](references/signal-naming-convention.md) — canonical signal nomenclature (`TP1_`, `Rm1_`, `Sys_`, `_press`, `_fb`, `_lvl`, `_idx`, `_txt`, `_os`, `_il`, `_tog`, `_sr`, `_buf`, `_dly`, `_eq`, `_init`, `_not`, `_db`, `_ramp`, `_busy`, `_err`) for SIMPL and panel-agnostic contracts.
+- [references/all-device-extenders.md](references/all-device-extenders.md) — all 4 SIMPL extender families, `symlib2.tio`/`iodev.tio` `Helpers6` catalog across equipment types, and deterministic Device Extender `.smw` insertion rules.
+- [references/ch5-contract-extenders.md](references/ch5-contract-extenders.md) — `Cmiol32.dll` vs `CmSmplLt.dll` architecture, zero-loss `.chd` import/sync protocol (`ALT + U`), `.chd2` / `ObjTp=VTP` / `ObjTp=CHD` anatomy, numeric-join legacy/hybrid compatibility, multi-panel isolation, and reserved joins (`18494`/`18495`) vs Device Extenders.
 - [references/compile-error-triage.md](references/compile-error-triage.md) — closed compile -> log -> fix loop for `SPlusCC`, `CmSmplLt`, `MSBuild`/`Signer`, and `.lpz`/`boot.bt` failures.
 - [references/smw-format-and-editing.md](references/smw-format-and-editing.md) — `ObjTp` blocks, `Sm`/`Sg`/`Cm` rules, XPanel IP-IDs, `//__serial_reserved__`.
 - [references/simpl-plus-and-sharp.md](references/simpl-plus-and-sharp.md) — `.usp`/`.ush` `_SKIP_` rules, dual-target `SPlusCC`, CF 3.5 `HMACSHA256` & `.clz` packaging.
 - [references/symbol-libraries-umc-cmc.md](references/symbol-libraries-umc-cmc.md) — `.umc`/`.cmc` user modules, `smpwin.ini` folders, `CmSmplLt` module APIs.
 - [references/simplaccess-runtime-ops.md](references/simplaccess-runtime-ops.md) — MCP `?profile=simpl` contracts, WSS frame order, `PROGLOAD` & slot safety.
 - [scripts/smw_tool.py](scripts/smw_tool.py) — inspect, validate, add signals/SIMPL+ modules in `.smw`.
+- [scripts/extender_tool.py](scripts/extender_tool.py) — `catalog` (`symlib2.tio` `Helpers6` across all devices), `inspect-smw` (all 4 extender families), `add-device-extender`, `diff-chd` (`CheckChdIntegrity`), `snapshot-chd`, and `verify-sync`.
 - [scripts/compile_simpl.py](scripts/compile_simpl.py) — build/verify `.usp`/`.smw` and inspect `.lpz` `boot.bt`.
 - [scripts/mcp_simpl_lab.py](scripts/mcp_simpl_lab.py) — safe MCP CLI runner (DPAPI auth, env target guards).

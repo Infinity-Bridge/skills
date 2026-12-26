@@ -9,8 +9,11 @@ Resolve dynamically if running on another Windows workstation.
 | SIMPL+ Cross Compiler CLI | — | `C:\Program Files (x86)\Crestron\Simpl\SPlusCC.exe` |
 | SIMPL+ Compiler Front-end | `4.6000.0.0` (S3) / `4.2.2.0` (S2) | `S3_SPls.exe`, `S3_SPlsCplr.dll`, `S3_SPlsDbgr.dll`, `S3_SPlsProj.dll` |
 | Headless SMW COM | `4.3200` | `C:\Program Files (x86)\Crestron\Simpl\CmSmplLt.dll` + `C:\Program Files (x86)\Crestron\Toolbox\CmSmplLt.tlb` |
+| GUI/CHD Extender Engine | — | `C:\Program Files (x86)\Crestron\Simpl\Cmiol32.dll` (native MFC, invoked by `smpwin.exe`) |
+| Device / Symbol DB | `228.70.002.00` | `C:\Program Files (x86)\Crestron\Cresdb\Programming\{symlib2.tio,iodev.tio}` |
 | Crestron Database | `228.70.002.00` | `C:\Program Files (x86)\Crestron\Cresdb\` (`Modules\`) |
 | Device Database | `200.475.002.00` | Installed in `C:\Program Files (x86)\Crestron\Cresdb\` |
+| Crestron Construct IDE / SDK | `2.21.0` | `%LOCALAPPDATA%\Programs\Crestron Construct\`, `%APPDATA%\crestron-construct\AppStorage\data\ui\sdk\staging\2.21.0.zip` (bundled Node `v24.18.0`) |
 | SIMPL# / Pro SDK | `2.22.40` (base) | `Cresdb\Programming\Libraries\` |
 | Help `.chm` | — | `SIMPL_Windows.chm`, `SIMPLSharpPro.chm`, `Simpl+lr.chm`, `Toolbox.chm`, `Vtpro.chm` |
 | MSBuild (VS 2022 Community) | — | `C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe` (x64 path, **not** `x86`) |
@@ -44,3 +47,4 @@ $sw.closeProgram()
 - Always re-upload the sidecar `.zig` after `PROGLOAD -P:<slot>` (loading wipes sidecars).
 - **CF 3.5 crypto trap:** `Crestron.SimplSharp.Cryptography.HMACSHA256` does **not** implement `IDisposable` — never wrap it in `using (...)` (`CS1674`).
 - Compared to full `smpwin.exe` GUI output, `boot.bt` emitted by `CmSmplLt` leaves `DeviceDBVersion=` blank and omits `SourceArchive` (`_archive.zip`); processors still report `DeviceDB` properly via `PROGCOMMENTS:<slot>`. For strict release gates that require `SourceArchive` + embedded `.sig`, recompile or archive via `smpwin.exe` GUI.
+- **Extender API boundary:** `CmSmplLt.SmpWinLt` COM exposes `GetMaxDeviceExtenders(devH)` / `GetDeviceExtender(devH, 1..N)` (1-based) for Device Extenders (`IsDvcExt=True`), but initial `.chd` import (`AddChdToPanel`) and reconciliation (`SmartGraphicsMatching`) live in `Cmiol32.dll` (`smpwin.exe` `ALT + U`). Use `scripts/extender_tool.py` (`catalog`, `inspect-smw`, `add-device-extender`, `diff-chd`, `snapshot-chd`, `verify-sync`) alongside `crestron-construct-engineering`.

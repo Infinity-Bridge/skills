@@ -14,6 +14,10 @@ Crestron `.smw` files (SIMPL Windows `4.32.02`) are plain-text CRLF files encode
 | `Sm` | Symbol / folder / module | `H`, `PrH`, `SmC` (`156`=Logic folder, `157`=System folder, `103`=SIMPL+ `.usp`), `Nm`, `mC`/`C1..`, `mI`/`I1..`, `mO`/`O1..`, `mP`/`P1..`, `n1I`/`n2I`/`n1O`/`tO` |
 | `Sg` | Signal | `H`, `Nm`, `SgTp` omitted=digital, `2`=analog, `4`=serial |
 | `FP` / `Bk` / `Et` | FrontPanel / Bookmarks / Ethernet | Preserve untouched unless changing IP config |
+| `VTP` / `CHD` | CH5 / Smart Graphics GUI Extenders | `VTP` (`GuiExtType=2` CH5 `.chd2` or `1` SG `.sgd2`), `CHD` links `SmH`/`SimplCName`/`ChdMod`; see [ch5-contract-extenders.md](ch5-contract-extenders.md) |
+| `DSJ` / `Resync` / `ResyncGUI` | DSP Extenders & Sync metadata | Preserved during `Cmiol32.dll` reconciliation; inspect via `scripts/extender_tool.py inspect-smw` |
+
+For signal naming rules see [signal-naming-convention.md](signal-naming-convention.md); for all 4 extender families (`IsDvcExt=True` Device Extenders via `Helpers6`, `.chd`, `.sgd`, `.dsj`) see [all-device-extenders.md](all-device-extenders.md).
 
 ## Verified Editing Rules (`ObjTp=Sm` & `Sg`)
 

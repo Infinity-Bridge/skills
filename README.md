@@ -2,14 +2,32 @@
 
 Open collection of **AI Agent Skills** for Crestron engineering and field operations. Compatible with **Claude Code**, **Codex CLI**, **OpenCode**, **Cursor**, **Antigravity**, and any client supporting the [Agent Skills](https://agentskills.io) standard (`SKILL.md` + `references/` + `scripts/`).
 
-> **Standalone without InfinityBridge:** The Crestron engineering skills — especially **`crestron-simplplus-simplsharp`** and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use the InfinityBridge MCP server.
+> **Standalone without InfinityBridge:** The Crestron engineering skills — **`crestron-construct-engineering`**, **`crestron-simplplus-simplsharp`**, and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use the InfinityBridge MCP server.
+
+## Skill Ecosystem & End-to-End Nexus
+
+```text
+Crestron Construct / CH5 (.cuip -> .ch5z + .cse2j + .chd)
+  [crestron-construct-engineering]
+        │  lockstep .chd + Csig.* reserved joins + offline overlay (18494/18495)
+        ▼
+SIMPL Windows (.smw -> .lpz) + All 4 Extender Families (Device/Helpers6, .chd, .sgd, .dsj)
+  [crestron-simpl-engineering]  ◄──  [crestron-simplplus-simplsharp] (.usp/.ush/.clz)
+        │  live signals, IPT -P:<slot>, PROGLOAD, Debugger, Crestron Home CWS v2
+        ▼
+Live Processors & Fleet Operations (optional MCP / Cloud)
+  [infinitybridge-field-ops]  ·  [crestron-home-engineering]
+```
+
+Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` across both UI contracts (panel-agnostic) and SIMPL (`TP1_`, `TP2_`, `MOB1_` prefixes + `_press`, `_fb`, `_os`, `_lvl`, `_txt`).
 
 ## Skill Catalog
 
 | Skill | Version | Works without InfinityBridge? | Requirements | Included CLI scripts (stdlib Python) |
 |---|---|---|---|---|
 | [`crestron-simplplus-simplsharp`](skills/crestron-simplplus-simplsharp/SKILL.md) | `1.2.0` | **Yes — 100% standalone** | Windows, Crestron SIMPL/SPlusCC, .NET Framework 3.5, Python 3.10+ | `new_simplsharp_project.py`, `build_simplsharp_clz.py`, `build_simplplus.py` |
-| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.3.0` | **Yes — local `.smw`, compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
+| [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.5.0` | **Yes — local `.smw`, all 4 extender families (Device/`Helpers6`, `.chd`, `.sgd`, `.dsj`), compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `extender_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
+| [`crestron-construct-engineering`](skills/crestron-construct-engineering/SKILL.md) | `1.3.0` | **Yes — local scaffold, Contract Extenders (`.cse2j`/`CheckChdIntegrity`-compliant `.chd`) + numeric/hybrid legacy joins, signal nomenclature, `Csig.*` reserved joins, offline overlay, theming, `.ch5z` build, PC preview/export & `.smw` multi-panel audit work standalone.** | Node 20/24 (or Construct bundled Node) + Python 3.10+ | `ch5_project_tool.py`, `ch5_build_deploy.py`, `ch5_multipanel_check.py` |
 | [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.2.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
 | [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.3.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
 
@@ -22,11 +40,11 @@ Open collection of **AI Agent Skills** for Crestron engineering and field operat
 Installs each skill directory complete with `SKILL.md`, `references/*.md`, and `scripts/*.py`:
 
 ```bash
-# Install all 4 skills (auto-detects installed agents)
+# Install all 5 skills (auto-detects installed agents)
 npx skills add Infinity-Bridge/CrestronSkills
 
 # Install only the standalone engineering skills (no InfinityBridge required)
-npx skills add Infinity-Bridge/CrestronSkills --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+npx skills add Infinity-Bridge/CrestronSkills --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 
 # Target specific agent(s) explicitly
 npx skills add Infinity-Bridge/CrestronSkills --agent antigravity --agent opencode
@@ -44,8 +62,8 @@ Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/Crestr
 # Install all skills into ~/.agents/skills (override destination with --target <dir>)
 python sync_skills.py
 
-# Install only standalone SIMPL engineering skills
-python sync_skills.py --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+# Install only standalone engineering skills
+python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
 
 # Pin an immutable release tag instead of main
 python sync_skills.py --ref v1.3.0 --tag
@@ -68,25 +86,41 @@ AI agents automatically load the matching skill when your prompt touches its dom
 - **Example prompt:** *"Create a new SIMPL# CF 3.5 library with a matching SIMPL+ wrapper that parses JSON over TCP, compile it dual-target, and fix any SPlusCC or signing errors."*
 
 ### 2. `crestron-simpl-engineering` *(local standalone + optional live `SIMPLAccess`)*
-- **Best for:** inspecting/editing `.smw` programs, managing `.umc`/`.cmc` libraries, headless compilation via `CmSmplLt.SmpWinLt`, `.lpz` artifact inspection, and closed-loop compile error triage. Pair with InfinityBridge MCP (`?profile=simpl`) for live signals, debugger watch, uploads, and `PROGLOAD`.
+- **Best for:** inspecting/editing `.smw` programs, managing **all 4 extender families** (Device Extenders via `symlib2.tio` `Helpers6`, CH5 `.chd` Contract Extenders via zero-loss `diff-chd` → `snapshot-chd` → `ALT + U` → `verify-sync`, Smart Graphics `.sgd`/`.ced`, DSP `.dsj`), canonical signal nomenclature (`signal-naming-convention.md`), `.umc`/`.cmc` libraries, headless compilation via `CmSmplLt.SmpWinLt`, `.lpz` artifact inspection, and closed-loop compile error triage. Pair with InfinityBridge MCP (`?profile=simpl`) for live signals, debugger watch, uploads, and `PROGLOAD`.
 - **Direct CLI examples:**
   ```powershell
   python scripts/smw_tool.py inspect .\MyProgram.smw
   python scripts/smw_tool.py validate .\MyProgram.smw
+  python scripts/extender_tool.py catalog --device "TSW-770"
+  python scripts/extender_tool.py diff-chd --smw .\MyProgram.smw --chd .\MyUI.chd
   python scripts/compile_simpl.py smw .\MyProgram.smw
   python scripts/compile_simpl.py inspect-lpz .\MyProgram.lpz
   ```
 - **Example prompts:**
-  - *(Local)* *"Validate `Main.smw`, add the new `.usp` module in a dedicated folder with `//__serial_reserved__` for unused serial inputs, compile it, and diagnose any warnings."*
+  - *(Local)* *"Validate `Main.smw`, inspect its extenders, add Ethernet Offline Manager (`633`) to XPanel 2.0 using `extender_tool.py`, compile it, and diagnose any warnings."*
+  - *(Construct handoff)* *"Run `diff-chd` and `snapshot-chd` on `Main.smw` before I sync `MyUI.chd` in SIMPL Windows (`ALT + U`), then verify zero signal loss and recompile."*
   - *(Live with MCP)* *"Check `IPT -P:2` and active signals on the lab CP3N, upload the new `.lpz` + `.zig` to slot 3 with `confirmLoad: true`, and run a 3s debugger watch."*
 
-### 3. `crestron-home-engineering` *(standalone reference + live commissioning via MCP)*
+### 3. `crestron-construct-engineering` *(standalone local + live PC/panel staging)*
+- **Best for:** scaffolding, theming, validating, and compiling Crestron Construct / CH5 `.ch5z` interfaces for 70/80-series touch screens, Crestron ONE (iOS/Android), and Web XPanel — defaulting to Contract Extenders (`.cse2j` + `CheckChdIntegrity`-compliant `.chd`) while supporting legacy numeric/hybrid joins (`--join-mode`), standardized signal nomenclature (`_press`, `_fb`, `_os`, `_lvl`, `_txt`), `Csig.*` reserved joins, mandatory offline overlay (`18494`/`18495`), local PC-to-processor preview, end-user PC export, and SIMPL multi-panel isolation (`CCROSS`/`ECROSS`/`ECCONNECT`).
+- **Direct CLI examples:**
+  ```powershell
+  python scripts/ch5_project_tool.py scaffold --name MyUI --out .\MyUI --devices TSW-770,TSW-1070,CrestronOne
+  python scripts/ch5_project_tool.py validate --project .\MyUI
+  python scripts/ch5_build_deploy.py build --project .\MyUI --install
+  python scripts/ch5_build_deploy.py preview --ch5z .\MyUI\dist\prod\myui.ch5z --host <ip> --ipids 0x11,0x12 --open
+  ```
+- **Example prompts:**
+  - *(Greenfield)* *"Scaffold a dark-themed Construct/CH5 interface for TSW-770 and Crestron ONE using Contract Extenders, keep the mandatory offline overlay, validate, compile `.ch5z`, and stage it locally on PC against the processor."*
+  - *(Legacy numeric)* *"Validate my existing numeric-join CH5 project with `--join-mode numeric`, add a custom brand theme, and export a standalone PC desktop package."*
+
+### 4. `crestron-home-engineering` *(standalone reference + live commissioning via MCP)*
 - **Best for:** Crestron Home OS `4.12+` CWS v2 DTOs (Domains A–F), JSON recipes (rooms, device assignment, scenes, sequences, keypads), confirmation-gate rules, WebDriver `:4490` logic blocks wired to Crestron Home Sequences, and driver lifecycle.
 - **Example prompts:**
   - *(Reference)* *"Draft the exact CWS v2 payload to create a room, assign a keypad, and configure button actions on Home OS 4.12+."*
   - *(Live with MCP)* *"Audit the target CP4-R using `ib_cws_read(preset='audit', summaryOnly=true)`, then wire a toggle logic block to the Welcome sequence with `expectedRevision`."*
 
-### 4. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
+### 5. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
 - **Best for:** safe day-to-day fleet and processor operations across the **17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive)** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock), inventory, diagnostics (`IPT -P:<slot>`), WebDriver/Lutron/IR thermostats (`.ir` sideload), protected SFTP/FileOps, SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
 - **Example prompt:** *"List online processors, bind the Main Controller as session target, check Lutron and IR overview, upload `tv.ir`, and verify with a readback."*
 
@@ -229,6 +263,7 @@ CrestronSkills/
 ├── scripts/
 │   └── sync_skills.py            # Stdlib GitHub updater (SHA-256 + 32 MiB cap)
 └── skills/
+    ├── crestron-construct-engineering/
     ├── crestron-simplplus-simplsharp/
     ├── crestron-simpl-engineering/
     ├── crestron-home-engineering/
@@ -237,4 +272,4 @@ CrestronSkills/
 
 ## Versioning & Source of Truth
 
-This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all four skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.
+This repository (`Infinity-Bridge/CrestronSkills`) is the **single source of truth** for all five skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.
