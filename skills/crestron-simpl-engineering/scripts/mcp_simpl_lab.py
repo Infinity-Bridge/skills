@@ -112,6 +112,18 @@ def _extract_url_pid(url: str) -> str:
     return vals[0].strip().lower() if vals else ""
 
 
+def validate_endpoint_url(url: str) -> None:
+    from urllib.parse import urlparse
+    parsed = urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if scheme == "https" and host:
+        return
+    if scheme == "http" and host in {"127.0.0.1", "localhost", "::1"}:
+        return
+    raise ValueError("Refusing to send API key over insecure URL; use https:// or loopback http:// (127.0.0.1/localhost/::1).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
@@ -141,6 +153,7 @@ def main() -> int:
             return 2
 
     try:
+        validate_endpoint_url(args.url)
         key = resolve_api_key()
         result = call_tool(args.url, key, args.tool, tool_args)
     except Exception as exc:

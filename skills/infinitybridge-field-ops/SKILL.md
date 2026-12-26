@@ -1,7 +1,7 @@
 ---
 name: infinitybridge-field-ops
 description: Operate InfinityBridge Cloud fleet, projects, diagnostics, SFTP/FileOps, driver deploys, and operational console via 17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive). Use for general project/processor triage, `set_ai_read_only` unlocking, safe/operational console, and driver installs; for Crestron Home CWS v2 commissioning recipes use `crestron-home-engineering`.
-version: 1.3.0
+version: 1.3.1
 license: MIT
 compatibility: "Requires InfinityBridge Cloud MCP (/mcp) + INFINITY_API_KEY; optional InfinityBridge Proxy GPUI for LAN-only discovery/sideload."
 ---
@@ -42,7 +42,7 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 |---|---|---|
 | `ib_fleet_read` | `all\|home\|simpl` | `scope: session \| projects \| project \| project_inventory \| processors \| processor \| driver_updates_check \| driver_updates_status` |
 | `ib_proxy_read` | `all\|home\|simpl` | `action: status \| lan_discover \| lan_probe \| driver_install_plan \| driver_install_status` |
-| `ib_diagnostics` | `all\|home\|simpl` | `action: logs \| metrics \| list_safe_commands \| console` (`52` safe commands; bare `PROGLOAD` excluded) |
+| `ib_diagnostics` | `all\|home\|simpl` | `action: logs \| metrics \| list_safe_commands \| console` (safe zero-arg catalog + 4 slot read patterns: `PROGCOMMENTS:<1-10>`, `APPSTAT -P:<1-10>`, `IPT -P:<1-10\|ALL> [-T]`, `IPTABLE -P:<1-10\|ALL> [-T]`; call `list_safe_commands` for the live list; bare `PROGLOAD` excluded) |
 | `ib_webdriver_read` | `all\|home` | `path?` or `preset: config_export \| entities_export \| lutron_overview \| ir_overview` (`includeDetails?`, `paginate?`, `section?`, `route?`, `pid?`) |
 | `ib_cws_read` | `all\|home` | Direct Cloud default (`route='cloud'`, no Proxy needed): `path?`, `auditDomains?`, or `preset: audit \| device_capabilities \| drivers \| backups \| programming_summary` (`deviceId?`, `includeCommands?`, `includeProperties?`, `summaryOnly`) |
 | `ib_files_read` | `all\|home\|simpl` | `action: targets \| list \| stat \| storage \| download` (`<= 512 KiB`, `encoding: utf8 \| base64`) |

@@ -277,6 +277,9 @@ def main() -> int:
 
     meta = read_csproj_meta(csproj)
     asm_name = meta["assemblyName"]
+    if not asm_name or ".." in asm_name or "/" in asm_name or "\\" in asm_name or ":" in asm_name or os.sep in asm_name or (os.altsep and os.altsep in asm_name):
+        print(json.dumps({"ok": False, "error": f"unsafe_assembly_name: {asm_name}"}), file=sys.stderr)
+        return 2
     version = args.version or meta["version"]
     out_dir = (args.out or (csproj.parent / "dist")).resolve()
 

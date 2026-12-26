@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
-SPLUSCC = Path(r"C:\Program Files (x86)\Crestron\Simpl\SPlusCC.exe")
-PS_X86 = Path(r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe")
+_PF86 = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+_WINDIR = Path(os.environ.get("WINDIR", r"C:\Windows"))
+SPLUSCC = _PF86 / "Crestron" / "Simpl" / "SPlusCC.exe"
+PS_X86 = _WINDIR / "SysWOW64" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 
 
 def sha256_file(path: Path) -> str:
