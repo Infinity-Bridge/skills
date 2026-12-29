@@ -171,7 +171,7 @@ Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:
 
 ### Driver Deployment Options
 1. **Official Cloud release OTA (preferred)**: `ib_driver_deploy(mode="cloud_release")`. Returns `202` (`retrySafe: false`) — poll status, never auto-retry.
-2. **Local Proxy install / dev sideload**: `ib_driver_deploy(mode="proxy_install")` or `proxy_sideload_dev` (requires connected Proxy GPUI `0.2.21+` and `projects.ai_read_only = false`; zero timed leases or HITL modals).
+2. **Local Proxy install / dev sideload**: `ib_driver_deploy(mode="proxy_install")` or `proxy_sideload_dev` (requires connected Proxy GPUI `0.2.21+`, current `0.2.25`, and `projects.ai_read_only = false`; zero timed leases or HITL modals).
 3. **Manual CWS v2 refresh/swap lifecycle** (when sideloading a `.pkg` to `/user/ThirdPartyDrivers/Import`):
    - Upload `.pkg` via `ib_files_write(action="upload")` (or Proxy sideload).
    - Run `cp.platformDriverController:beginLocalDriverRefresh` on device `-6`.
@@ -180,6 +180,8 @@ Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:
    - Call `cp.platformDriverController:prepareDriverForUse` and `beginSwapDriverForAllEligibleDevices` (check `findUnloadReloadDriversAffectedDevices` first).
 
 ## 5. Operational Console & SSH Caveats
+
+> For the complete Crestron Home (`CH` / `PYNG` / C-Wolf) console reference — including the mandatory `ENABLEPROGRAMCMD`/`DISABLEPROGRAMCMD` gate, all 36 live `CH` subsystems, the 9 live `CH API` nodes (and 11 phantom `CH API` warnings replaced in `@infinitybridge/contracts 4.6.1`), 652 `CH` tree commands, 199 direct commands (107 hidden), and 102 hidden legacy loggers — see [console-commands-crestron-home.md](console-commands-crestron-home.md). For underlying 4-Series Linux OS commands, see [console-commands-4series.md](../../crestron-simpl-engineering/references/console-commands-4series.md).
 
 - **Read-only diagnostics** (`ib_diagnostics(action="console")`): runs the `56` allowlisted safe queries (`VER`, `UPTIME`, `ERRLOG`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, `IPT -P:<slot>`, etc.; bare `PROGLOAD` is excluded) even on `ai_read_only = true` projects, with automatic SSH fallback on `CTP authentication failed` or `409 processor_runtime_action_unavailable`.
 - **Write console** (`ib_console_write`, requires `ai_read_only = false`):

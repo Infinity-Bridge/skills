@@ -71,7 +71,7 @@ Reference for `ib_cws_read` and `ib_cws_mutate` on Crestron Home OS `4.12+` (val
 |---|---|---|
 | `400 invalid_media_route` | Requested `/Media/Zones` (silent fallthrough) | Use lowercase `/cws/api/v2/media/` |
 | `400 cws_command_mismatch` | `command` arg ≠ `body.CommandName` | Align both or supply only one |
-| `403 project_ai_read_only` | Project is effectively read-only (`ai_read_only` or expired 24h window) | Unlock via `ib_projects_write(action="set_ai_read_only")` (`owner`/`admin` + `confirmProjectName`) or Cloud UI |
+| `403 project_ai_read_only` | Project is effectively read-only (`ai_read_only` or expired 24h window; AI clients cannot toggle `ai_read_only`) | Ask an interactive human `owner`/`admin` to unlock via the **Standalone AI Access Popup** in Cloud UI or Proxy GPUI `v0.2.25` (`1..1440` min, max `24h`, outside Project Settings) |
 | `403 cws_confirmation_required` | High-impact command missing confirmation | Obtain user confirmation, pass `confirm: true` + exact `confirmCommand` |
 | `403 cws_permanently_forbidden` | Hard-denied command | Perform manually in Configure Pro (`ib_configure_pro_open`) |
 | `422` missing DTO field | Crestron Home rejected command parameters | Verify exact payload shape in [cws-v2-json-recipes.md](cws-v2-json-recipes.md) or `/Devices/{id}?IncludeCommands=true` |

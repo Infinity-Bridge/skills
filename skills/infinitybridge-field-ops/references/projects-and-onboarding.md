@@ -40,7 +40,7 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
   - `product`: `"home-driver" | "simplaccess"`
   - `cloudEligible`, `canUseConfigureProxy`, `driverVersion`, `firmwareVersion`
   - `connectionEpoch`: required when dispatching diagnostic console or driver updates.
-- **Local LAN discovery & diagnostics**: call `ib_proxy_read(action="lan_discover")`, `ib_proxy_read(action="lan_probe", ip=...)`, or `ib_proxy_read(action="lan_diagnostics", ...)` (Proxy Agent op `lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`: probes whitelisted LAN ports `[22, 443, 4490, 49000]` with latency + TLS cert SHA-256 fingerprint on `:443`/`:4490`, plus read-only staged `.pkg` metadata). Routes through the user's connected InfinityBridge Proxy GPUI over `/api/ws/proxy-agent`.
+- **Local LAN discovery & diagnostics**: call `ib_proxy_read(action="lan_discover")`, `ib_proxy_read(action="lan_probe", ip=...)`, or `ib_proxy_read(action="lan_diagnostics", ...)` (Proxy Agent op `lan.diagnostics` on `@infinitybridge/contracts` `4.6.1`, introduced in `4.5.0`: probes whitelisted LAN ports `[22, 443, 4490, 49000]` with latency + TLS cert SHA-256 fingerprint on `:443`/`:4490`, plus read-only staged `.pkg` metadata). Routes through the user's connected InfinityBridge Proxy GPUI (`v0.2.25`) over `/api/ws/proxy-agent`.
 - Always confirm target identity (project name, processor name, MAC, model, IP) before switching write targets with `ib_session_target(action="set", pid=...)` (note: if the connection uses `?lock=1&pid=<id>`, switching targets returns `403 target_locked`).
 - When present in Cloud API responses, `ib_fleet_read(scope="processor")` / `ib_fleet_read(scope="project")` surface non-secret `ibAdminStatus` (with sensitive keys stripped) and boolean `provisioningDefaultsConfigured`. If absent from the API payload, MCP omits those keys rather than synthesizing defaults.
 
@@ -61,7 +61,7 @@ Both Crestron Home (`home-driver`) and `SIMPLAccess` processors support unified 
 
 ### Remote IP-Range Scanner (`ip_scan`) Limits, Errors & Workflow Chaining
 
-- **Hard RFC1918 & resource limits (`@infinitybridge/contracts` `4.6.0`):**
+- **Hard RFC1918 & resource limits (`@infinitybridge/contracts` `4.6.1`):**
   - Strictly literal dotted-decimal IPv4 inside RFC1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). Hard-rejects hostnames, leading zeros, IPv6, loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), multicast (`224.0.0.0/4`), `0.0.0.0/8`, public IPs, `startIp > endIp`, and network/broadcast-only ranges (`/31` or single-host `.0`/`.255`).
   - Max **`254` hosts** (`/24`), **`1..8` deduplicated ports** (`1..65535`, default `[22, 80, 443, 4490, 41794, 41795]`), `perProbeTimeoutMs: 250..3000` (default `800`), `totalTimeoutMs: 2000..30000` (default `20000`).
   - **1 concurrent scan per processor** (Cloud Valkey distributed lock + processor exclusive guard -> `409 ip_scan_in_progress` / `gateway_scan_already_running`).
@@ -69,9 +69,12 @@ Both Crestron Home (`home-driver`) and `SIMPLAccess` processors support unified 
   - **Result frame cap:** `48 KiB` (`49152` bytes); sets `truncated: true` if `totalTimeoutMs` expires or the payload cap is reached. Client abort/timeout sends `ip-scan-cancel` and closes the discovery channel cleanly.
 - **Error codes:** `400` RFC1918/range/port/timeout validation rejection codes (validated client-side before dispatch as well), `409 ip_scan_in_progress` (scan already running on `pid`), `501 ip_scan_unsupported` (processor driver/firmware lacks `"ipScan"` capability).
 - **Recommended end-to-end chaining:**
-  1. Discover active LAN hosts and open ports with `ib_remote_read(action="ip_scan", cidr="172.16.105.0/24")` (and/or Crestron Ethernet/Cresnet/IP Table via `action="discover_crestron"`).
+  1. Discover active LAN hosts and open ports with `ib_remote_read(action="ip_scan", cidr="172.16.105.0/24")` (requires `capabilities.ipScan`: `InfinityBridge.Remote >= 0.0037.0000` / `Main >= 0.0087.0000` or `InfinityBridge.SimplAccess >= 0.8.0.0`) and/or Crestron Ethernet/Cresnet/IP Table via `action="discover_crestron"`.
   2. Register selected RFC1918 hosts as subordinate targets with `ib_remote_write(action="targets_put", dryRun=true)` then live `targets_put` (`expectedRevision`).
   3. Inspect or operate registered targets via `ib_remote_read(action="http_get" | "tcp_probe")`, `ib_remote_write(action="http_request" | "tcp_exchange")`, or subordinate SSH/SFTP (`ib_diagnostics`, `ib_console_write`, `ib_files_read`, `ib_files_write` with `targetId` + `credentialMode`).
+- **Unified Remote Discovery UI (interactive operator workflows):**
+  - **InfinityBridge Cloud UI:** `ProcessorRemoteIpScanPanel` exposes Remote IP-Range Scan (gated on `capabilities.ipScan`, with CIDR/range validation and cancel) plus **1-click Target Registration** directly from discovered hosts.
+  - **InfinityBridge Proxy GPUI (`v0.2.25`):** `RemotePage` provides a unified **Crestron Discovery | Remote IP Scan** view with real abort/cancel, Copy IP, SSH/SFTP launch, and **Private LAN Browser** quick open for discovered HTTP/HTTPS endpoints.
 
 ## Health & Onboarding Verification
 

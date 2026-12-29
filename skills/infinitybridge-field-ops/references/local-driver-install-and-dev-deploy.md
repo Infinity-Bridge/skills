@@ -6,7 +6,7 @@ Use this reference when updating drivers from Cloud Releases or sideloading a lo
 
 - **Never** upload, catalog, or register Debug builds or dev versions (`zzzz != 0000`) in Cloud `driver_releases` or `storage/releases/`.
 - Official Cloud updates (`ib_driver_deploy(mode="cloud_release")`) only target `Configuration=Release` packages on the `stable` channel.
-- Local dev `.pkg` builds may **only** be sideloaded directly over LAN to a lab processor using `ib_driver_deploy(mode="proxy_sideload_dev")` when the project is effectively writable (`ib_projects_write(action="set_ai_read_only")`) and Proxy GPUI (`0.2.21+`) is connected (Proxy Kill Switch still halts everything).
+- Local dev `.pkg` builds may **only** be sideloaded directly over LAN to a lab processor using `ib_driver_deploy(mode="proxy_sideload_dev")` when the project is unlocked by an interactive human `owner`/`admin` via the **Standalone AI Access Popup** (max `24h` / `1..1440` min, outside Project Settings) and Proxy GPUI (`0.2.21+`, current `0.2.25`) is connected (Proxy Kill Switch still halts everything).
 
 ## Cloud Update Flow (Release)
 
@@ -22,7 +22,7 @@ Use this reference when updating drivers from Cloud Releases or sideloading a lo
 
 ## Local Install & Sideload Flow (Writable Project Required)
 
-1. Verify Proxy GPUI (`0.2.21+`) is connected via `ib_proxy_read(action="status")` and target project is effectively writable. Optionally run `ib_proxy_read(action="lan_diagnostics", ...)` (`lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`) to verify LAN ports `[22, 443, 4490, 49000]`, TLS cert SHA-256 fingerprints on `:443`/`:4490`, and read-only staged `.pkg` metadata.
+1. Verify Proxy GPUI (`0.2.21+`, current `0.2.25`) is connected via `ib_proxy_read(action="status")` and target project is effectively writable. Optionally run `ib_proxy_read(action="lan_diagnostics", ...)` (`lan.diagnostics` on `@infinitybridge/contracts` `4.6.1`, introduced in `4.5.0`) to verify LAN ports `[22, 443, 4490, 49000]`, TLS cert SHA-256 fingerprints on `:443`/`:4490`, and read-only staged `.pkg` metadata.
 2. Call `ib_proxy_read(action="driver_install_plan", pid=..., source="cloud"|"local_pkg", ...)` (read-only).
 3. Review `steps`, `warnings`, and `requiresReboot` with the operator.
 4. Call `ib_driver_deploy(mode="proxy_install" | "proxy_sideload_dev", pid=..., ...)`.

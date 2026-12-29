@@ -71,7 +71,7 @@ python sync_skills.py
 python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering --skill networking
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.7.0 --tag
+python sync_skills.py --ref v1.8.0 --tag
 ```
 
 ---
@@ -91,7 +91,7 @@ AI agents automatically load the matching skill when your prompt touches its dom
 - **Example prompt:** *"Create a new SIMPL# CF 3.5 library with a matching SIMPL+ wrapper that parses JSON over TCP, compile it dual-target, and fix any SPlusCC or signing errors."*
 
 ### 2. `crestron-simpl-engineering` *(local standalone + optional live `SIMPLAccess`)*
-- **Best for:** inspecting/editing `.smw` programs, managing **all 4 extender families** (Device Extenders via `symlib2.tio` `Helpers6`, CH5 `.chd` Contract Extenders via zero-loss `diff-chd` → `snapshot-chd` → `ALT + U` → `verify-sync`, Smart Graphics `.sgd`/`.ced`, DSP `.dsj`), canonical signal nomenclature (`signal-naming-convention.md`), `.umc`/`.cmc` libraries, headless compilation via `CmSmplLt.SmpWinLt`, `.lpz` artifact inspection, and closed-loop compile error triage. Pair with InfinityBridge MCP (`?profile=simpl`) for live signals, debugger watch, uploads, and `PROGLOAD`.
+- **Best for:** inspecting/editing `.smw` programs, managing **all 4 extender families** (Device Extenders via `symlib2.tio` `Helpers6`, CH5 `.chd` Contract Extenders via zero-loss `diff-chd` → `snapshot-chd` → `ALT + U` → `verify-sync`, Smart Graphics `.sgd`/`.ced`, DSP `.dsj`), canonical signal nomenclature (`signal-naming-convention.md`), `.umc`/`.cmc` libraries, headless compilation via `CmSmplLt.SmpWinLt`, `.lpz` artifact inspection, closed-loop compile error triage, and complete **3-Series** (`console-commands-3series.md`) & **4-Series** (`console-commands-4series.md`) console command references (incl. `HIDHELP`, hidden OS commands, Toolbox templates, and 3-Series vs 4-Series diff). Pair with InfinityBridge MCP (`?profile=simpl`, `SIMPLAccess 0.8.0.0+`) for live signals, debugger watch, uploads, remote LAN `ip_scan`, and `PROGLOAD`.
 - **Direct CLI examples:**
   ```powershell
   python scripts/smw_tool.py inspect .\MyProgram.smw
@@ -120,13 +120,13 @@ AI agents automatically load the matching skill when your prompt touches its dom
   - *(Legacy numeric)* *"Validate my existing numeric-join CH5 project with `--join-mode numeric`, add a custom brand theme, and export a standalone PC desktop package."*
 
 ### 4. `crestron-home-engineering` *(standalone reference + live commissioning via MCP)*
-- **Best for:** Crestron Home OS `4.12+` CWS v2 DTOs (Domains A–F), JSON recipes (rooms, device assignment, scenes, sequences, keypads), confirmation-gate rules, WebDriver `:4490` logic blocks wired to Crestron Home Sequences, and driver lifecycle.
+- **Best for:** Crestron Home OS `4.12+` CWS v2 DTOs (Domains A–F), JSON recipes (rooms, device assignment, scenes, sequences, keypads), confirmation-gate rules, WebDriver `:4490` logic blocks wired to Crestron Home Sequences, driver lifecycle (`InfinityBridge.Main 0.0087.0000`, `Remote 0.0037.0000`), and the dedicated **Crestron Home (`CH` / `PYNG` / C-Wolf) Console Command Reference** (`console-commands-crestron-home.md` — `ENABLEPROGRAMCMD` gate, 36 live `CH` subsystems, 9 live `CH API` nodes, 652 `CH` tree commands, 199 direct commands, and 102 hidden legacy debug loggers).
 - **Example prompts:**
   - *(Reference)* *"Draft the exact CWS v2 payload to create a room, assign a keypad, and configure button actions on Home OS 4.12+."*
   - *(Live with MCP)* *"Audit the target CP4-R using `ib_cws_read(preset='audit', summaryOnly=true)`, then wire a toggle logic block to the Welcome sequence with `expectedRevision`."*
 
-### 5. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
-- **Best for:** safe day-to-day fleet and processor operations across the **19 MCP tools (8 RO / 2 Safe-Write / 9 Destructive), 6 Resources, and 6 Prompts** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock, licenses, telemetry policy, alarms & bounded SSE event snapshots), inventory, diagnostics (`IPT -P:<slot>`, `lan_diagnostics`), remote LAN relay (`ib_remote_read`/`ib_remote_write`: Crestron Ethernet/Cresnet/IP Table discovery, RFC1918 IP-range TCP `ip_scan`, unified subordinate targets, TOFU TLS-pinned HTTP/HTTPS, bounded TCP probe/exchange), WebDriver/Lutron/IR thermostats (`.ir` sideload), CWS v2 presets & `dryRun`/`preSnapshot`/`readback` mutations, protected SFTP/FileOps & subordinate SSH (`primary`/`org-chdevice`/`saved` server-side credentials), SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
+### 5. `infinitybridge-field-ops` *(requires InfinityBridge MCP `v1.4.0` / `@infinitybridge/contracts 4.6.1`)*
+- **Best for:** safe day-to-day fleet and processor operations across the **19 MCP tools (8 RO / 2 Safe-Write / 9 Destructive), 6 Resources, and 6 Prompts** — projects (governed by the **Standalone AI Access Popup**, max 24h sliding auto-relock, licenses, telemetry policy, alarms & bounded SSE event snapshots), inventory, diagnostics (`IPT -P:<slot>`, `lan_diagnostics`), remote LAN relay & **Unified Remote Discovery** (`ib_remote_read`/`ib_remote_write`: Crestron Ethernet/Cresnet/IP Table discovery, RFC1918 IP-range TCP `ip_scan` via `capabilities.ipScan` on `Remote 0.0037.0000+` / `SIMPLAccess 0.8.0.0+`, unified subordinate targets, TOFU TLS-pinned HTTP/HTTPS, bounded TCP probe/exchange; UI counterparts in Cloud `ProcessorRemoteIpScanPanel` + 1-click Target Registration and Proxy GPUI `v0.2.25` `RemotePage` + Private LAN Browser quick open), WebDriver/Lutron/IR thermostats (`.ir` sideload), CWS v2 presets & `dryRun`/`preSnapshot`/`readback` mutations, protected SFTP/FileOps & subordinate SSH (`primary`/`org-chdevice`/`saved` server-side credentials), SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
 - **Example prompt:** *"List online processors, bind the Main Controller as session target, check Lutron and IR overview, upload `tv.ir`, and verify with a readback."*
 
 ### 6. `networking` *(100% standalone — Ubiquiti UniFi + Crestron + Lutron + DoorBird + SIP/VoIP + AVoIP)*
@@ -161,7 +161,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.7.0 --tag
+python sync_skills.py --ref v1.8.0 --tag
 ```
 
 ---
@@ -184,7 +184,7 @@ Base Streamable HTTP endpoint: **`https://infinity.homecontrol.cl/mcp`**
 | `?pid=` | `<processorId>` | Sets default target processor for that connection |
 | `?lock=` | `1`\|`true` *(requires `pid`)* | Locks connection to `?pid=` (`403 target_locked` on cross-`pid` calls) |
 
-> **Per-project AI write lock (max 24h sliding auto-relock):** Each project defaults to read-only for `ibk_` AI clients (`403 project_ai_read_only`). AI clients may lock freely (`ib_projects_write(action="set_ai_read_only", aiReadOnly=true)`) but cannot self-unlock; an interactive human **`owner`/`admin`** unlocks via the **Standalone AI Access Popup** in Cloud UI (project header pill / sidebar row) or Proxy GPUI (project header pill) for `1..1440` min (max `24h`). Each successful MCP write slides the window forward by up to 24h; idle projects auto-relock.
+> **Per-project AI write lock (max 24h sliding auto-relock, human-only):** Each project defaults to read-only for `ibk_` AI clients (`403 project_ai_read_only`). Cloud (`PATCH /api/projects/{id}`) blocks `ibk_` AI clients from changing `ai_read_only` in **either** direction (cannot lock or unlock); an interactive human **`owner`/`admin`** toggles AI access exclusively via the **Standalone AI Access Popup** (removed from Project Settings) in Cloud UI (project header pill / sidebar row) or Proxy GPUI `v0.2.25` (project header pill) for `1..1440` min (max `24h`). Each successful MCP write slides the window forward by up to 24h; idle projects auto-relock.
 
 ### 3. Client Configuration
 
