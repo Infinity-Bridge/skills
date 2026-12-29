@@ -1,6 +1,6 @@
 ---
 name: crestron-simpl-engineering
-version: 1.5.0
+version: 1.6.0
 license: MIT
 compatibility: "Local .smw/.usp/.umc workflows are standalone (Windows + Crestron SIMPL Windows / SPlusCC / CmSmplLt + Python 3.10+ stdlib). Live SIMPLAccess ops optionally use InfinityBridge MCP (?profile=simpl)."
 description: "Edit, validate, compile, and triage Crestron SIMPL Windows programs (.smw, .lpz, .umc/.cmc) via CmSmplLt, import/sync CH5 Contract Extenders (.chd) from Crestron Construct, and operate live SIMPLAccess processors (signals, debugger, IPT -P:<slot>, PROGLOAD) via MCP ?profile=simpl. For greenfield SIMPL+ (.usp) or SIMPL# (.clz) creation/signing, use `crestron-simplplus-simplsharp`."
@@ -22,7 +22,11 @@ Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the
    - Use an isolated lab slot (e.g. `/program03`) for new `.lpz` experiments before touching production/main slots.
 3. **No auto-retry on `202` / `PROGLOAD`**: `signal_write` returns `202` (`retrySafe: false`); `PROGLOAD -P:<slot>` disconnect means unknown outcome until verified. Always re-upload the sidecar `.zig` after `PROGLOAD`.
 4. **Cross-slot IP-ID hygiene**: before assigning any Ethernet device IP-ID on a multi-slot processor, check `IPT -P:<slot>` on **all** slots (`Exclusive device` collision leaves `IPT` as `NOT REG`).
-5. **Never claim hardware acceptance from a green compile**: local build + validation proves artifact integrity only.
+5. **Batch console triage, pooled SSH/SFTP & zero auth-retry (`retrySafe: false`)**:
+   - **Always batch multiple console queries** in a single `ib_diagnostics(action="console", commands=["PROGCOMMENTS:<slot>", "APPSTAT -P:<slot>", "IPT -P:<slot> -T", "ERRLOG"])` call (`1..16` commands) over Cloud's **Persistent SSH Shell Pool (`90s` idle TTL, strict per-`(pid, targetId)` FIFO `maxConcurrent = 1`)** — protects 3-Series (`RMC3`/`CP3`) sockets and 4-Series `sshd` from parallel/iterative connection storms.
+   - **Pooled SFTP reuse (`120s` idle TTL, `maxConcurrent = 1`)**: `.lpz`/`.cpz`/`.zig` transfers (`ib_files_read`/`ib_files_write`/`program_upload`/`symbols`) reuse warm SFTP sessions rather than churning SSH handshakes.
+   - **Immediate STOP on auth/lockout errors**: on `401 authentication_failed`, `409 credential_auth_locked`, `429 target_auth_cooldown`, `409 ssh_password_expired`, or target HTTP `401`/`403`, **STOP immediately** (no retry loops, no `CTP -> SSH` double attempt on invalid password, never cycle `credentialMode` or guess `credentialId`). Escalate to the human operator to update/verify credentials in Cloud Device Credentials Vault.
+6. **Never claim hardware acceptance from a green compile**: local build + validation proves artifact integrity only.
 
 ## End-to-End Workflow
 

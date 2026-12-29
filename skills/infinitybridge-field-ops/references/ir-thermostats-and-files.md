@@ -2,7 +2,7 @@
 
 Covers:
 1. **InfinityBridge.Main IR Thermostat API** (`/api/irthermostat/*`), operated via **`ib_webdriver_read` (`preset: "ir_overview"`)** and **`ib_webdriver_mutate`** (`bodyBase64` + `contentType` for `.ir` binary uploads), plus room assignment via Organizer and exact error codes.
-2. **Server-side SFTP/FileOps** (**`ib_files_read` / `ib_files_write`** — short-lived primary SFTP sessions and `PROTECTED_REMOTE_PATH_PREFIXES`).
+2. **Server-side SFTP/FileOps** (**`ib_files_read` / `ib_files_write`** — Persistent SFTP Session Pool (`120s` idle TTL), anti-lockout zero auth-retry, and `PROTECTED_REMOTE_PATH_PREFIXES`).
 
 ---
 
@@ -70,7 +70,7 @@ When creating a thermostat with a room target, assign it via `ib_webdriver_mutat
 
 ### 2.1 Session & Security Model
 
-- `ib_files_read` / `ib_files_write` open a **short-lived server-side SFTP session** using vaulted credentials via `POST /api/processors/{pid}/sftp/session`:
+- `ib_files_read` / `ib_files_write` reuse Cloud's **Persistent SFTP Session Pool (`120s` idle TTL)** backed by vaulted credentials via `POST /api/processors/{pid}/sftp/session`:
   ```json
   {
     "targetId": "self",
@@ -78,11 +78,11 @@ When creating a thermostat with a room target, assign it via `ib_webdriver_mutat
     "nativeProtocol": "sftp"
   }
   ```
-- **Subordinate SSH/SFTP target credentials (MCP v1.3.0, both Crestron Home & `SIMPLAccess`):** `ib_files_read`, `ib_files_write`, `ib_diagnostics`, and `ib_console_write` accept an optional subordinate `targetId` plus `credentialMode: "primary" | "org-chdevice" | "saved"` (and `credentialId` UUID when `credentialMode === "saved"`). Cloud resolves vaulted credentials strictly server-side with **zero plaintext secrets** exposed to AI/MCP clients.
+- **Strict serialization & anti-storm reuse:** pooled SFTP sessions are scoped strictly per tenant/target and enforce per-`(pid, targetId)` FIFO serialization (`maxConcurrent = 1`). Consecutive file operations (`list`, `stat`, `storage`, `download`, `upload`, `mkdir`, `rename`, `delete`) reuse the warm session within the `120s` idle TTL rather than spawning parallel SSH/SFTP storms against 3-Series/4-Series processors. Direct raw REST callers that manually create a non-pooled session must still close it in `finally` via `DELETE /api/processors/{pid}/sftp/session` with `x-sftp-session`.
+- **Subordinate SSH/SFTP target credentials (both Crestron Home & `SIMPLAccess`):** `ib_files_read`, `ib_files_write`, `ib_diagnostics`, and `ib_console_write` accept an optional subordinate `targetId` plus `credentialMode: "primary" | "org-chdevice" | "saved"` (and `credentialId` UUID when `credentialMode === "saved"`). Cloud resolves vaulted credentials strictly server-side with **zero plaintext secrets** exposed to AI/MCP clients.
 - **Unified subordinate target registry:** manage registered subordinate LAN targets across both Crestron Home and `SIMPLAccess` via `ib_remote_read(action="targets")` / `ib_remote_write(action="targets_put")` (`GET`/`PUT /api/processors/{pid}/targets`, RFC1918 literal IPs only) or MCP Resource `infinitybridge://processor/{pid}/targets`; use `ib_files_read(action="targets")` (`GET /api/processors/{pid}/sftp/targets`) to inspect SFTP-capable targets and `binary.v2` capabilities.
 - Every file call passes header `x-sftp-session: <sessionId>`.
-- **Always close the session in `finally`** via `DELETE /api/processors/{pid}/sftp/session` with `x-sftp-session`.
-- Auth errors mapped by the backend: `409 native_session_required`, `403 forbidden`, `401 authentication_failed`, `409 ssh_host_key_untrusted`, `426 binary_upgrade_required`, `503 processor_offline`, `502 native_connection_failed`.
+- **Zero Auth-Retry & Device Lockout Protection (`retrySafe: false`):** auth/lockout errors mapped by the backend include `401 authentication_failed`, `409 credential_auth_locked`, `429 target_auth_cooldown`, `409 ssh_password_expired`, `409 native_session_required`, `403 forbidden`, `409 ssh_host_key_untrusted`, `426 binary_upgrade_required`, `503 processor_offline`, and `502 native_connection_failed`. On `401 authentication_failed`, `409 credential_auth_locked`, `429 target_auth_cooldown`, or `409 ssh_password_expired`, **STOP IMMEDIATELY** — never retry in a loop, never cycle `credentialMode` (`primary` -> `org-chdevice` -> `saved`), and never guess `credentialId` UUIDs (Crestron 4-Series PAM/sshd locks out accounts/IPs after 3–5 failed attempts). Escalate to the human operator to update/verify credentials in the Cloud Device Credentials Vault.
 - Never expose or log vaulted passwords or session secrets.
 
 ### 2.2 `PROTECTED_REMOTE_PATH_PREFIXES` (Hard-Denied)

@@ -165,8 +165,8 @@ Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:
 
 ## 4. SFTP / FileOps & Third-Party Driver Deployment
 
-- **Read/list/download**: `ib_files_read` (`targets`, `list`, `stat`, `storage`, `download` `<= 512 KiB`, `utf8|base64`) works even when `projects.ai_read_only = true`.
-- **Write/upload/delete**: `ib_files_write` (`upload <= 16 MiB`, `mkdir`, `rename`, `delete`) requires `ai_read_only = false`.
+- **Read/list/download**: `ib_files_read` (`targets`, `list`, `stat`, `storage`, `download` `<= 512 KiB`, `utf8|base64`) works even when `projects.ai_read_only = true`, reusing Cloud's **Persistent SFTP Session Pool (`120s` idle TTL, FIFO `maxConcurrent = 1` per `(pid, targetId)`)**.
+- **Write/upload/delete**: `ib_files_write` (`upload <= 16 MiB`, `mkdir`, `rename`, `delete`) requires `ai_read_only = false` and shares the same pooled SFTP session.
 - **Protected paths (always denied)**: `Data/ThirdParty/InfinityBridge`, `InfinityBridgeIpc`, and `.gateway-*` (orphan `.ibpart` cleanup outside protected prefixes is allowed).
 
 ### Driver Deployment Options
@@ -183,9 +183,10 @@ Execute via `ib_cws_mutate` on `POST /cws/api/v2/Programming/Command`:
 
 > For the complete Crestron Home (`CH` / `PYNG` / C-Wolf) console reference — including the mandatory `ENABLEPROGRAMCMD`/`DISABLEPROGRAMCMD` gate, all 36 live `CH` subsystems, the 9 live `CH API` nodes (and 11 phantom `CH API` warnings replaced in `@infinitybridge/contracts 4.6.1`), 652 `CH` tree commands, 199 direct commands (107 hidden), and 102 hidden legacy loggers — see [console-commands-crestron-home.md](console-commands-crestron-home.md). For underlying 4-Series Linux OS commands, see [console-commands-4series.md](../../crestron-simpl-engineering/references/console-commands-4series.md).
 
-- **Read-only diagnostics** (`ib_diagnostics(action="console")`): runs the `56` allowlisted safe queries (`VER`, `UPTIME`, `ERRLOG`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, `IPT -P:<slot>`, etc.; bare `PROGLOAD` is excluded) even on `ai_read_only = true` projects, with automatic SSH fallback on `CTP authentication failed` or `409 processor_runtime_action_unavailable`.
+- **Read-only diagnostics & `commands: [...]` batching** (`ib_diagnostics(action="console")`): runs the allowlisted safe queries (`VER`, `UPTIME`, `ERRLOG`, `PROGCOMMENTS:<slot>`, `APPSTAT -P:<slot>`, `IPT -P:<slot>`, etc.; bare `PROGLOAD` is excluded) even on `ai_read_only = true` projects, falling back to SSH **only** on `409 processor_runtime_action_unavailable` (**no `CTP -> SSH` double-auth attempt on invalid password**). Always batch multiple commands via `commands: [...]` (`1..16`) over Cloud's **Persistent SSH Shell Pool (`90s` idle TTL, strict per-`(pid, targetId)` FIFO `maxConcurrent = 1`)** rather than firing parallel or iterative single-command SSH storms.
 - **Write console** (`ib_console_write`, requires `ai_read_only = false`):
-  - `action: "console"` — allows `ERRLOG CLEAR`, `CH API ...`, `CH LOGGER ...`, `COMPACT`, `NVRAMTEST`, `HOSTNAME`, `TIMEZONE`.
+  - `action: "console"` — allows `ERRLOG CLEAR`, `CH API ...`, `CH LOGGER ...`, `COMPACT`, `NVRAMTEST`, `HOSTNAME`, `TIMEZONE` (supports `commands: [...]` `1..16` batching over the Persistent SSH Shell Pool).
   - `action: "reboot" | "progreset" | "progload"` — requires `confirm: true`.
   - Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied.
+- **Zero auth-retry / circuit-breaker (`retrySafe: false`) across SSH, SFTP, CTP, CWS WSS `:49000`, and `ib_remote_*`:** on `401 authentication_failed`, `409 credential_auth_locked`, `429 target_auth_cooldown`, `409 ssh_password_expired`, or target HTTP `401`/`403`, **STOP IMMEDIATELY**. Never retry in a loop, never cycle `credentialMode` (`primary` -> `org-chdevice` -> `saved`), and never guess `credentialId` UUIDs — Crestron 4-Series PAM/sshd, Lutron QSX (3 min), DoorBird, and AV web UIs lock out accounts/IPs after 3–5 failed logins. Escalate to the human operator to update/verify credentials in Cloud Device Credentials Vault (which reactively clears the circuit-breaker).
 - **`409 ssh_password_expired` & `IBAdmin` auto-finalization**: Cloud automatically finalizes Crestron 4-series `IBAdmin` temporary SSH passwords both at initial provisioning and on first interactive SSH shell, persisting the permanent password to the encrypted Cloud vault. `409 ssh_password_expired` remains as a safety guard for non-managed/human accounts — rotate those on the device (or use direct Cloud CWS v2 `rebootController:reboot` with confirmation).
