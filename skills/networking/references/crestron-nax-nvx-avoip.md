@@ -14,9 +14,9 @@
   - **RTP Audio Media:** **UDP `5004`**.
   - **DM NAX Multicast Range:** **`239.8.0.0` – `239.127.255.255`**.
   - **Dante AES67 Default Range:** **`239.69.0.0/16`** (`239.69.x.x`). Assign non-overlapping sub-ranges when mixing DM NAX and Dante AES67.
-- **Control vs. Media Separation (No Native 802.1Q Tagging):**
-  - DM NAX hardware does **NOT** support native 802.1Q VLAN tagging on a single RJ45 port.
-  - Dual-NIC models (`DM-NAX-8ZSA`, `DM-NAX-AMP-X300`) support onboard **Traffic Isolation** (*Web UI → Port Selection / Network*), activating **Adapter 2** so Control/Management/Streaming connects to an untagged `VLAN 20` access port and AoIP/AES67 media connects to an untagged `VLAN 30` access port.
+- **Control vs. Media Separation (802.1Q VLAN Tagging & Dual-NIC Traffic Isolation):**
+  - Modern DM NAX firmware (**FW 3.2+**) supports **IEEE 802.1Q VLAN Tagging** under *Settings → Port Configuration / Port Selection* (up to **10 virtual interfaces**, assigning `LAN 1`/`LAN 2`, `Tagged` + `VLAN ID`, and Traffic Types including Management, Control, AoIP/AES67, and individual media player zones) — enabling single-cable UniFi Custom Trunks (`Native = VLAN 1`, `Tagged = VLAN 30`) for `DM-NAX-XSP`, `4ZSA-50`, `8ZSA`, `4ZSP`, `16AIN`, and `AMP-X300`.
+  - Dual-NIC units also support physical **Traffic Isolation (`Adapter 1` / `Adapter 2`)** wired to two separate untagged switch access ports (`VLAN 1` Control/Streaming + `VLAN 30` AoIP). Enabling Port Configuration disables Ethernet daisy-chaining.
 
 ---
 

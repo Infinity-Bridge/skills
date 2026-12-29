@@ -169,9 +169,13 @@ def audit_snapshot(snap: dict[str, Any]) -> list[dict[str, Any]]:
         is_guest = bool(w.get("is_guest")) or bool(GUEST_RE.search(sname))
         if not is_guest:
             if w.get("bc_filter_enabled") is True:
-                add("CRITICAL", "WIFI_MULTICAST_BROADCAST_CONTROL", sname, "Multicast & Broadcast Control is ON on non-Guest SSID (blocks Crestron, Lutron, Sonos, AirPlay discovery).", "Disable Multicast & Broadcast Control on Trusted/Control/IoT SSIDs.")
+                add("CRITICAL", "WIFI_MULTICAST_BROADCAST_CONTROL", sname, "Multicast & Broadcast Control is ON on non-Guest SSID (blocks Crestron, Lutron, Sonos, AirPlay discovery).", "Disable Multicast & Broadcast Control on Main/Control/IoT SSIDs.")
             if w.get("l2_isolation") is True:
-                add("CRITICAL", "WIFI_CLIENT_ISOLATION", sname, "Client Device Isolation is ON on non-Guest SSID (breaks local app/AirPlay/Sonos peer traffic).", "Disable Client Device Isolation on Trusted/Control/IoT SSIDs.")
+                add("CRITICAL", "WIFI_CLIENT_ISOLATION", sname, "Client Device Isolation is ON on non-Guest SSID (breaks local app/AirPlay/Sonos peer traffic).", "Disable Client Device Isolation on Main/Control/IoT SSIDs.")
+        else:
+            guest_net = net_by_id.get(str(w.get("networkconf_id") or ""))
+            if guest_net and guest_net.get("mdns_enabled") and w.get("bc_filter_enabled") is True:
+                add("WARN", "GUEST_AIRPLAY_BLOCKED_BY_BC_FILTER", sname, "Guest VLAN has mDNS Proxy ON (for AirPlay/Spotify to NAX) but SSID Multicast & Broadcast Control is ON (drops mDNS announcements).", "Disable Multicast & Broadcast Control on Guest SSID while keeping Client Device Isolation ON.")
         if w.get("minrssi_enabled") is True:
             add("WARN", "WIFI_MIN_RSSI_ENABLED", sname, "Minimum RSSI is enabled (forced de-auths drop Crestron CIP sockets and cause reconnect loops).", "Disable Minimum RSSI; tune 2.4/5 GHz Tx power and 802.11v instead.")
         if CONTROL_RE.search(sname):
@@ -180,12 +184,46 @@ def audit_snapshot(snap: dict[str, Any]) -> list[dict[str, Any]]:
             if w.get("pmf_mode") == "required" or w.get("wpa3_support") is True:
                 add("WARN", "WIFI_CONTROL_WPA3_PMF", sname, "WPA3/PMF enabled on Control SSID (can break legacy touchpanels / TST-1080 onboarding).", "Use WPA2-Personal (AES) with PMF Disabled on Control/IoT SSIDs.")
 
+    # 4. DoorBird DHCP-only fixed IP check (if clients/users included in snapshot)
+    for c in (snap.get("clients") or []) + (snap.get("users") or []):
+        mac = normalize_mac(str(c.get("mac") or ""))
+        if mac.startswith("1c:ca:e3") and not c.get("use_fixedip"):
+            cname = str(c.get("name") or c.get("hostname") or mac)
+            add("WARN", "DOORBIRD_WITHOUT_FIXED_IP", cname, f"DoorBird ({mac}) has no UniFi DHCP Fixed IP reservation (DoorBird has no static IP UI; IP drift will break Crestron Home/SIP/ONVIF).", "Reserve a Fixed IP via 'unifi_tool.py set-fixed-ip --mac <mac> --ip <ip> --vlan <vlan> --apply'.")
+
     order = {"CRITICAL": 0, "WARN": 1, "INFO": 2}
     findings.sort(key=lambda x: (order.get(x["severity"], 9), x["check"], x["target"]))
     return findings
 
 
 def generate_plan(preset: str) -> dict[str, Any]:
+    if preset in {"minimal", "residential", "small"}:
+        vlans = [
+            {"vlan": 1, "name": "Main-Control", "subnet": "10.10.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "native", "zbf_zone": "Internal", "notes": "UniFi + Crestron + Lutron (IGMP OFF for 224.0.37.42) + DM NAX Adapter 1 + DoorBird (MAC Allowlist on outdoor port) + owner WiFi/iPads/AppleTV/Sonos"},
+            {"vlan": 30, "name": "AVoIP", "subnet": "10.30.0.1/24", "igmp_snooping": True, "igmp_fastleave": True, "igmp_querier": "manual_core_switch", "unknown_multicast": "mrouter_ports", "mdns_proxy": False, "ap_trunk": "NEVER", "zbf_zone": "AVoIP", "notes": "Wired-only DM NVX, DM NAX Adapter 2 (AoIP/AES67), Dante, Q-SYS (Pro AV QoS on endpoints + trunks)"},
+            {"vlan": 70, "name": "Guest", "subnet": "10.70.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "tagged", "zbf_zone": "Guest_Media", "notes": "Isolated Guest WiFi with AirPlay 2 & Spotify Connect allowed ONLY to NAX_Streaming_Targets IP group"},
+        ]
+        if preset == "small":
+            vlans = [v for v in vlans if v["vlan"] != 30]
+        return {
+            "preset": preset,
+            "vlans": vlans,
+            "rstp_priorities": {"core_aggregation": 4096, "distribution": 8192, "access_edge": 16384},
+            "zbf_key_policies": [
+                {"src": "Guest_Media (70)", "dst": "Gateway", "action": "ALLOW", "ports": "UDP 67/68, 53, 5353 (mDNS); TCP 53 (BLOCK TCP 22,80,443)"},
+                {"src": "Guest_Media (70)", "dst": "Internal: NAX_Streaming_Targets", "action": "BLOCK", "ports": "TCP 22,80,443,41794-41796,49000,49200,50001 (protect NAX Web/SSH/CIP)"},
+                {"src": "Guest_Media (70)", "dst": "Internal: NAX_Streaming_Targets", "action": "ALLOW", "ports": "TCP 4070,5000,7000,7100,57621,49152-65535; UDP 5353,6000-6005,49152-65535 (AirPlay 2 + Spotify Connect)", "auto_return": True},
+                {"src": "Guest_Media (70)", "dst": "Internal (1) & AVoIP (30)", "action": "BLOCK", "ports": "ALL"},
+                {"src": "Guest_Media (70)", "dst": "External (WAN)", "action": "ALLOW", "ports": "ALL"},
+                {"src": "Internal (1)", "dst": "AVoIP (30)", "action": "ALLOW", "ports": "TCP 22,443,41794-41796", "auto_return": True},
+                {"src": "AVoIP (30)", "dst": "External/Internal/Guest_Media", "action": "BLOCK", "ports": "ALL"},
+            ],
+            "ssids": [
+                {"name": "Main", "vlan": 1, "bands": "5GHz+6GHz (or 2.4/5/6)", "security": "WPA2/WPA3", "bc_filter": False, "client_isolation": False, "min_rssi": False},
+                {"name": "Control-IoT", "vlan": 1, "bands": "5GHz-only (TST-1080) or 2.4GHz (legacy IoT)", "security": "WPA2-AES (PMF OFF)", "uapsd": False, "fast_roaming_80211r": False, "bc_filter": False},
+                {"name": "Guest", "vlan": 70, "bands": "2.4+5GHz", "security": "WPA2", "client_isolation": True, "bc_filter": False, "notes": "bc_filter=False allows mDNS AirPlay 2 / Spotify Connect to NAX_Streaming_Targets"},
+            ],
+        }
     vlans = [
         {"vlan": 1, "name": "Management", "subnet": "10.10.0.1/24", "igmp_snooping": False, "mdns_proxy": False, "ap_trunk": "native", "zbf_zone": "Internal"},
         {"vlan": 20, "name": "Control", "subnet": "10.20.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "only_if_tst1080", "zbf_zone": "Control", "notes": "Crestron + Lutron QSX/RA3 (IGMP Snooping OFF for 224.0.37.42)"},
@@ -193,10 +231,8 @@ def generate_plan(preset: str) -> dict[str, Any]:
         {"vlan": 40, "name": "Security", "subnet": "10.40.0.1/24", "igmp_snooping": False, "mdns_proxy": False, "ap_trunk": "off", "zbf_zone": "Security"},
         {"vlan": 50, "name": "Main", "subnet": "10.50.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "tagged", "zbf_zone": "Internal"},
         {"vlan": 60, "name": "IoT", "subnet": "10.60.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "tagged", "zbf_zone": "IoT"},
-        {"vlan": 70, "name": "Guest", "subnet": "10.70.0.1/24", "igmp_snooping": False, "mdns_proxy": False, "ap_trunk": "tagged", "zbf_zone": "Hotspot"},
+        {"vlan": 70, "name": "Guest", "subnet": "10.70.0.1/24", "igmp_snooping": False, "mdns_proxy": True, "ap_trunk": "tagged", "zbf_zone": "Guest_Media"},
     ]
-    if preset == "small":
-        vlans = [v for v in vlans if v["vlan"] in {1, 20, 50, 60, 70}]
     return {
         "preset": preset,
         "vlans": vlans,
@@ -205,15 +241,16 @@ def generate_plan(preset: str) -> dict[str, Any]:
             {"src": "Internal (50)", "dst": "Control (20)", "action": "ALLOW", "ports": "TCP 443,41796,49200,50001,8081,8083", "auto_return": True},
             {"src": "Admin/Mgmt", "dst": "Control (20)", "action": "ALLOW", "ports": "TCP 22,443,41796,49000,8081,8083,8902,4548", "auto_return": True},
             {"src": "Control (20)", "dst": "AVoIP (30)", "action": "ALLOW", "ports": "TCP 22,443,41794-41796", "auto_return": True},
-            {"src": "Internal/Control/IoT", "dst": "Gateway & Peers", "action": "ALLOW", "ports": "UDP 5353 (mDNS)", "auto_return": False},
+            {"src": "Guest_Media (70)", "dst": "Control: NAX_Streaming_Targets", "action": "ALLOW", "ports": "TCP 4070,5000,7000,7100,57621,49152-65535; UDP 5353,6000-6005,49152-65535 (after blocking 22,80,443,41794-41796,50001)", "auto_return": True},
+            {"src": "Internal/Control/IoT/Guest", "dst": "Gateway & Peers", "action": "ALLOW", "ports": "UDP 5353 (mDNS)", "auto_return": False},
             {"src": "Control (20)", "dst": "External (WAN)", "action": "ALLOW", "ports": "TCP 443,8883,7443,80; UDP 123", "auto_return": True},
-            {"src": "AVoIP (30)", "dst": "External/Internal/IoT/Hotspot", "action": "BLOCK", "ports": "ALL"},
+            {"src": "AVoIP (30)", "dst": "External/Internal/IoT/Guest_Media", "action": "BLOCK", "ports": "ALL"},
         ],
         "ssids": [
             {"name": "Trusted", "vlan": 50, "bands": "5GHz+6GHz", "security": "WPA2/WPA3", "bc_filter": False, "client_isolation": False, "min_rssi": False},
             {"name": "Control-AV", "vlan": 20, "bands": "5GHz-only", "security": "WPA2-AES (PMF OFF)", "uapsd": False, "fast_roaming_80211r": False, "bss_transition_80211v": True, "min_rssi": False},
             {"name": "IoT", "vlan": 60, "bands": "2.4GHz-only", "security": "WPA2-AES (PMF OFF)", "uapsd": False, "fast_roaming_80211r": False, "bc_filter": False},
-            {"name": "Guest", "vlan": 70, "bands": "2.4+5GHz", "security": "WPA2/Portal", "client_isolation": True, "bc_filter": True},
+            {"name": "Guest", "vlan": 70, "bands": "2.4+5GHz", "security": "WPA2", "client_isolation": True, "bc_filter": False},
         ],
     }
 
@@ -329,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     sp_aud.add_argument("--fail-on", choices=["critical", "warn", "none"], default="none")
 
     sp_plan = sub.add_parser("plan", help="Generate a reference VLAN/ZBF/RSTP/WiFi blueprint")
-    sp_plan.add_argument("--preset", choices=["residential", "commercial", "small"], default="residential")
+    sp_plan.add_argument("--preset", choices=["minimal", "residential", "small", "enterprise", "commercial"], default="minimal")
     sp_plan.add_argument("--out", help="Optional output JSON file path")
 
     sp_look = sub.add_parser("lookup", help="Query data/equipment-protocols.json")

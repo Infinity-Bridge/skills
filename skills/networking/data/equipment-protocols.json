@@ -45,9 +45,9 @@
         {"port": 4070, "proto": "TCP", "service": "Spotify Connect (DM NAX Streaming Units)", "scope": "Adapter 1 Control/Media NIC + Outbound WAN 443/80", "crossVlan": "main_to_control_nax", "notes": "Requires outbound HTTPS 443/80 and mDNS _spotify-connect._tcp"}
       ],
       "poe": [
-        {"model": "DM-NAX-8ZSA / 4ZSP / 16AIN / AMP-X300", "standard": "AC Mains (No PoE) — Dual RJ45", "watts": "AC", "notes": "Supports Traffic Isolation (Adapter 1 Control/Media + Adapter 2 AoIP)"},
-        {"model": "DM-NAX-XSP", "standard": "802.3at PoE+ Class 4 — Dual RJ45", "watts": "14W max (25.5W PSE)", "notes": "8K eARC/Atmos bridge; supports Traffic Isolation"},
-        {"model": "DM-NAX-4ZSA-50", "standard": "AC Mains (No PoE) — Single RJ45", "watts": "AC", "notes": "4+1 zone GaN amp; single NIC (no 802.1Q tagging)"},
+        {"model": "DM-NAX-8ZSA / 4ZSP / 16AIN / AMP-X300", "standard": "AC Mains (No PoE) — Dual RJ45", "watts": "AC", "notes": "Supports 802.1Q VLAN Tagging (FW 3.2+, up to 10 virtual interfaces) & physical Dual-NIC Traffic Isolation"},
+        {"model": "DM-NAX-XSP", "standard": "802.3at PoE+ Type 2 Class 4 — Dual RJ45", "watts": "14W max (25.5W PSE)", "notes": "8K60/4K120 HDMI + eARC Atmos/DTS:X DSP 2-ch downmix to NAX/AES67; supports 802.1Q single-cable VLAN tagging & Dual-NIC isolation"},
+        {"model": "DM-NAX-4ZSA-50", "standard": "AC Mains (No PoE) — Single RJ45", "watts": "AC", "notes": "4+1 zone GaN amp; supports 802.1Q VLAN Tagging on single port (FW 3.2+)"},
         {"model": "DM-NAX-AUD-IO", "standard": "802.3af PoE Class 0 — Single RJ45", "watts": "~5W typ / 12.95W max", "notes": "Compact 2-in/2-out analog NAX interface"},
         {"model": "DM-NAX-BTIO-100-1G", "standard": "802.3af PoE — Single RJ45", "watts": "<12.95W", "notes": "1-gang wall-plate Bluetooth + 3.5mm NAX"}
       ],
@@ -62,7 +62,7 @@
         "strict_aes67": {"ptp_event": 46, "ptp_general": 46, "audio_media": 34, "control": 0}
       },
       "notes": [
-        "DM NAX hardware does NOT support native 802.1Q VLAN tagging; use dual-NIC Traffic Isolation (Adapter 2) on DM-NAX-8ZSA / AMP-X300.",
+        "Modern DM NAX firmware (FW 3.2+) supports IEEE 802.1Q VLAN Tagging under Port Configuration (up to 10 virtual interfaces across LAN 1/LAN 2 & traffic types) as well as physical dual-NIC Traffic Isolation. Configure the UniFi Custom Trunk first and keep Management untagged to avoid UI lockout; daisy-chaining is disabled when Port Configuration is active.",
         "DM NVX requires 1 Gbps non-blocking per endpoint (VBR <=750 Mbps, CBR 200-950 Mbps), IGMPv2/v3 Snooping, single manual IGMP Querier, Fast Leave on access ports, L3/L4 LAG hashing.",
         "Apply UniFi Pro AV QoS profile to BOTH endpoint ports AND inter-switch trunks. Never tag VLAN 30 on AP ports."
       ]
@@ -110,6 +110,30 @@
       ],
       "multicastGroups": [
         {"group": "239.69.0.0/16", "port": "UDP 5004", "purpose": "Dante AES67 mode default multicast audio range"}
+      ]
+    },
+    "doorbird": {
+      "displayName": "DoorBird IP Video Door Stations, Indoor Monitors (A1101) & I/O Controllers (A1081)",
+      "recommendedVlan": "20 (with outdoor port MAC allowlist) or 40 (with explicit ZBF rules)",
+      "macOui": "1c:ca:e3",
+      "dhcpOnly": true,
+      "ports": [
+        {"port": 80, "proto": "TCP", "service": "DoorBird LAN API (/bha-api/) & ONVIF", "scope": "D11xx / D21xx / D1812 / A1121", "crossVlan": "control_to_doorbird", "notes": "Default port for ControlWorks Crestron Home driver; requires dedicated API-Operator user"},
+        {"port": 443, "proto": "TCP", "service": "HTTPS LAN API & DoorBird Cloud / Party Mode", "scope": "Local + Outbound WAN", "crossVlan": "outbound_wan", "notes": "Mobile push, cloud recording, firmware, and cloud Party Mode (Hold Open)"},
+        {"port": 554, "proto": "TCP", "service": "RTSP H.264 Live Video", "scope": "rtsp://<ip>:554/mpeg/media.amp", "crossVlan": "control_to_doorbird", "notes": "Used by Crestron Home ONVIF camera tile and NVRs"},
+        {"port": 8557, "proto": "TCP", "service": "RTSP-over-HTTP (Alternate)", "scope": "DoorBird / BirdGuard", "crossVlan": "control_to_doorbird", "notes": "Alternate streaming port"},
+        {"port": 5060, "proto": "UDP/TCP", "service": "SIP Signaling (P2P / Crestron Rava)", "scope": "DoorBird <-> TSW touchpanels / PBX", "crossVlan": "bidirectional_tsw", "notes": "Max 1 concurrent SIP call; disable SIP ALG on upstream ISP router / legacy USG"},
+        {"port": 9783, "proto": "TCP", "service": "Crestron Home Driver Event Notification Callback", "scope": "DoorBird -> Crestron Home Processor", "crossVlan": "doorbird_to_control", "notes": "Default ControlWorks callback port; MUST be unique per DoorBird on the same processor (9783, 9784...)"},
+        {"port": 6524, "proto": "UDP", "service": "DoorBird Local Broadcast Keep-Alive & Events", "scope": "Local L2 Broadcast (~7s keepalive)", "crossVlan": "local_only", "notes": "Also UDP 35344; does not cross VLANs without broadcast relay"},
+        {"port": 35344, "proto": "UDP", "service": "DoorBird Local Event Broadcast (Alt)", "scope": "Local L2 Broadcast", "crossVlan": "local_only", "notes": "Companion to UDP 6524"},
+        {"port": 3702, "proto": "UDP", "service": "ONVIF WS-Discovery", "scope": "Multicast 239.255.255.250", "crossVlan": "local_only", "notes": "Use DHCP reservation + manual IP across VLANs"}
+      ],
+      "poe": [
+        {"model": "D11xx / D21xx / D1812 / A1101 / A1121", "standard": "802.3af Mode A PoE (or 15 VDC)", "watts": "<15.4W", "notes": "DHCP-only; reserve Fixed IP on UniFi router by 1c:ca:e3 MAC"}
+      ],
+      "notes": [
+        "DoorBird does NOT support static IP configuration on the device; UniFi DHCP Reservation (set-fixed-ip) is mandatory.",
+        "DoorBird Connect / Crestron Rava Group Calling (up to 8 TSWs) is supported on D11xx and D1812 (requires same L2 VLAN); other models use manual P2P SIP."
       ]
     },
     "unifi": {

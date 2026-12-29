@@ -47,6 +47,7 @@ UBNT_OUIS = {
     "d0:21:f9", "d8:b3:70", "dc:9f:db", "e0:63:da", "e4:38:83", "f0:9f:c2",
     "f4:92:bf", "fc:ec:da",
 }
+DOORBIRD_OUIS = {"1c:ca:e3"}
 
 
 def eprint(msg: str) -> None:
@@ -620,7 +621,7 @@ def discover_l2_udp(timeout_s: float = 2.5, bind_ip: str | None = None) -> list[
     return sorted(found.values(), key=lambda x: str(x.get("ip", "")))
 
 
-def parse_arp_ubnt(arp_text: str) -> list[dict[str, str]]:
+def parse_arp_by_ouis(arp_text: str, ouis: set[str], source_label: str) -> list[dict[str, str]]:
     matches: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
     pattern = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3}).*?((?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2})")
@@ -629,19 +630,30 @@ def parse_arp_ubnt(arp_text: str) -> list[dict[str, str]]:
         if not m:
             continue
         ip_s, mac_s = m.group(1), normalize_mac(m.group(2))
-        if mac_s[:8] in UBNT_OUIS and (ip_s, mac_s) not in seen:
+        if mac_s[:8] in ouis and (ip_s, mac_s) not in seen:
             seen.add((ip_s, mac_s))
-            matches.append({"ip": ip_s, "mac": mac_s, "oui": mac_s[:8], "source": "arp_oui"})
+            matches.append({"ip": ip_s, "mac": mac_s, "oui": mac_s[:8], "source": source_label})
     return sorted(matches, key=lambda x: x["ip"])
 
 
-def discover_arp() -> list[dict[str, str]]:
+def parse_arp_ubnt(arp_text: str) -> list[dict[str, str]]:
+    return parse_arp_by_ouis(arp_text, UBNT_OUIS, "arp_oui")
+
+
+def parse_arp_doorbird(arp_text: str) -> list[dict[str, str]]:
+    return parse_arp_by_ouis(arp_text, DOORBIRD_OUIS, "arp_doorbird_oui")
+
+
+def read_arp_text() -> str:
     try:
         proc = subprocess.run(["arp", "-a"], capture_output=True, timeout=5, check=False)
-        text = (proc.stdout or b"").decode("utf-8", errors="replace")
-        return parse_arp_ubnt(text)
+        return (proc.stdout or b"").decode("utf-8", errors="replace")
     except OSError:
-        return []
+        return ""
+
+
+def discover_arp() -> list[dict[str, str]]:
+    return parse_arp_ubnt(read_arp_text())
 
 
 def cmd_auth_save(args: argparse.Namespace) -> dict[str, Any]:
@@ -688,8 +700,10 @@ def cmd_auth_delete(args: argparse.Namespace) -> dict[str, Any]:
 def cmd_discover(args: argparse.Namespace) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if not args.cloud_only:
+        arp_text = read_arp_text()
         out["l2_udp_10001"] = discover_l2_udp(timeout_s=args.timeout, bind_ip=args.bind_ip)
-        out["arp_ubiquiti_oui"] = discover_arp()
+        out["arp_ubiquiti_oui"] = parse_arp_ubnt(arp_text)
+        out["arp_doorbird_oui"] = parse_arp_doorbird(arp_text)
     if args.cloud or args.cloud_only:
         api_key = os.environ.get("UNIFI_API_KEY", "").strip()
         if not api_key:
@@ -863,6 +877,7 @@ def cmd_export_snapshot(client: UniFiClient, args: argparse.Namespace) -> Any:
             "networks": client.controller_req("GET", "rest/networkconf").get("data", []),
             "port_profiles": client.controller_req("GET", "rest/portconf").get("data", []),
             "devices": client.controller_req("GET", "stat/device").get("data", []),
+            "users": client.controller_req("GET", "rest/user").get("data", []),
             "wlans": sanitized_wlans,
             "firewall_zones": fw_zones,
             "firewall_policies": fw_policies,
@@ -923,6 +938,75 @@ def cmd_set_port(client: UniFiClient, args: argparse.Namespace) -> Any:
         }
     res = client.controller_req("PUT", f"rest/device/{sw_id}", {"port_overrides": new_overrides})
     return {"applied": True, "switch": sw.get("name"), "warnings": warnings, "changed_ports": changed, "response_meta": res.get("meta")}
+
+
+def build_fixed_ip_plan(
+    mac: str,
+    fixed_ip: str,
+    vlan_selector: str,
+    networks: list[dict[str, Any]],
+    users: list[dict[str, Any]],
+    name: str | None = None,
+) -> dict[str, Any]:
+    """Validate and construct UniFi rest/user DHCP reservation payload (PUT or POST)."""
+    if not MAC_RE.match(mac.strip()):
+        raise ValueError(f"Invalid MAC address: {mac!r}")
+    norm_mac = normalize_mac(mac)
+    ip_obj = ipaddress.IPv4Address(fixed_ip.strip())
+    net = resolve_vlan(networks, vlan_selector)
+    net_id = str(net["_id"])
+    subnet_raw = net.get("ip_subnet")
+    if isinstance(subnet_raw, str) and "/" in subnet_raw:
+        vlan_cidr = ipaddress.ip_network(subnet_raw, strict=False)
+        if ip_obj not in vlan_cidr:
+            raise ValueError(f"Fixed IP {ip_obj} is outside target VLAN {net.get('name')} subnet ({vlan_cidr}).")
+        gw_ip = ipaddress.ip_interface(subnet_raw).ip
+        if ip_obj == gw_ip:
+            raise ValueError(f"Fixed IP {ip_obj} conflicts with VLAN gateway IP ({gw_ip}).")
+
+    existing_user = None
+    for u in users:
+        u_mac = normalize_mac(str(u.get("mac", "")))
+        if u_mac == norm_mac:
+            existing_user = u
+        elif u.get("use_fixedip") and str(u.get("fixed_ip", "")).strip() == str(ip_obj):
+            raise ValueError(f"Fixed IP {ip_obj} is already reserved for MAC {u_mac} ({u.get('name') or 'unnamed'}).")
+
+    payload: dict[str, Any] = {"use_fixedip": True, "fixed_ip": str(ip_obj), "network_id": net_id}
+    if name:
+        payload["name"] = name
+    if existing_user and existing_user.get("_id"):
+        return {"method": "PUT", "endpoint": f"rest/user/{existing_user['_id']}", "mac": norm_mac, "vlan": net.get("name"), "payload": payload}
+    payload["mac"] = norm_mac
+    return {"method": "POST", "endpoint": "rest/user", "mac": norm_mac, "vlan": net.get("name"), "payload": payload}
+
+
+def cmd_fixed_ips(client: UniFiClient, _args: argparse.Namespace) -> Any:
+    nets = client.controller_req("GET", "rest/networkconf").get("data", [])
+    net_by_id = {str(n.get("_id")): f"{n.get('name')} (VLAN {n.get('vlan', 1)})" for n in nets}
+    users = client.controller_req("GET", "rest/user").get("data", [])
+    return [
+        {
+            "_id": u.get("_id"),
+            "name": u.get("name") or u.get("hostname"),
+            "mac": u.get("mac"),
+            "fixed_ip": u.get("fixed_ip"),
+            "network": net_by_id.get(str(u.get("network_id", "")), u.get("network_id")),
+            "oui": u.get("oui"),
+        }
+        for u in users
+        if u.get("use_fixedip")
+    ]
+
+
+def cmd_set_fixed_ip(client: UniFiClient, args: argparse.Namespace) -> Any:
+    nets = client.controller_req("GET", "rest/networkconf").get("data", [])
+    users = client.controller_req("GET", "rest/user").get("data", [])
+    plan = build_fixed_ip_plan(args.mac, args.ip, args.vlan, nets, users, name=args.name)
+    if not args.apply:
+        return {"dry_run": True, **plan}
+    res = client.controller_req(plan["method"], plan["endpoint"], plan["payload"])
+    return {"applied": True, **plan, "response_meta": res.get("meta")}
 
 
 def cmd_poe_cycle(client: UniFiClient, args: argparse.Namespace) -> Any:
@@ -1006,6 +1090,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp_poe.add_argument("--switch", required=True)
     sp_poe.add_argument("--port", type=int, required=True)
     sp_poe.add_argument("--apply", action="store_true")
+
+    sub.add_parser("fixed-ips", help="List UniFi DHCP reservations (fixed IPs)")
+
+    sp_fip = sub.add_parser("set-fixed-ip", help="Create/update a UniFi DHCP reservation by MAC (ideal for DoorBird/Crestron/Lutron; dry-run unless --apply)")
+    sp_fip.add_argument("--mac", required=True, help="Client MAC address, e.g. 1c:ca:e3:aa:bb:cc")
+    sp_fip.add_argument("--ip", required=True, help="Reserved IPv4 address inside target VLAN subnet")
+    sp_fip.add_argument("--vlan", required=True, help="Target VLAN ID, name, or _id")
+    sp_fip.add_argument("--name", help="Client display name, e.g. DoorBird-Porton")
+    sp_fip.add_argument("--apply", action="store_true")
     return p
 
 
@@ -1021,6 +1114,8 @@ DISPATCH = {
     "create-vlan": cmd_create_vlan,
     "set-port": cmd_set_port,
     "poe-cycle": cmd_poe_cycle,
+    "fixed-ips": cmd_fixed_ips,
+    "set-fixed-ip": cmd_set_fixed_ip,
 }
 
 

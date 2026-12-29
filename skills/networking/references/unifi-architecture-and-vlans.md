@@ -1,102 +1,96 @@
 # UniFi Architecture, VLANs, Switching & Zone-Based Firewall (Network 8.x–10.x)
 
-## 1. Reference 7-VLAN AV & Automation Taxonomy
+## 1. Recommended Minimal VLAN Architecture (Default: 3 VLANs — or 2 Without AVoIP)
 
-| VLAN ID | Name | Example Subnet | Endpoints | IGMP Snooping | mDNS Proxy | Passed to AP Trunks? |
+Keep VLAN count as small as physics and security allow. Only **two boundaries** are technically non-negotiable:
+1. **AVoIP (`VLAN 30`) MUST stay isolated** from Control/Main/WiFi (NVX/NAX/Dante require IGMP Snooping ON + Querier + Pro AV QoS and must NEVER reach AP trunks, whereas Lutron `224.0.37.42` + AirPlay/mDNS need IGMP Snooping OFF). *(Omit `VLAN 30` completely on projects without NVX/NAX/Dante → **2 VLANs total**.)*
+2. **Guest (`VLAN 70`) MUST stay isolated** from LAN/Control/Admin, while optionally allowing **AirPlay 2 & Spotify Connect** strictly to a dedicated `NAX_Streaming_Targets` IP group.
+
+| VLAN ID | Name | Example Subnet *(never `10.10.10.0/24`)* | Endpoints | IGMP Snooping | mDNS Proxy | Passed to AP Trunks? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1** *(or 10)* | **Management** | `10.10.0.0/24` | UniFi Gateways, USW switches, APs, WattBox/PDUs, monitoring probes | Off | Off | **Native (Untagged)** |
-| **20** | **Control** | `10.20.0.0/24` | Crestron (`CP4`/`CP4N`/`CP4-R`/`MC4-R`/`TSW`), Lutron (`HQP7`/`RR-PROC3`/`QP5`/`Q-POE-PNL`), `TST-1080`, DSP control, BMS | **Off** *(pure Control/Lutron)* | **On** *(paired with Main 50)* | **Only** if dedicated Control WiFi SSID exists |
-| **30** | **AVoIP** | `10.30.0.0/24` | Crestron DM NVX, DM NAX (media NIC), Audinate Dante, AES67, Q-SYS, NDI | **On** + 1 manual Querier + Fast Leave | **Off** | **NEVER** |
-| **40** | **Security** | `10.40.0.0/24` | UniFi Protect cameras/NVRs, access control, door stations/intercoms | Off | Off | Off *(unless WiFi cams)* |
-| **50** | **Main / LAN** | `10.50.0.0/24` | Owner/staff laptops, phones, iPads (`Crestron ONE`, `Crestron Home App`, `Lutron App`), AirPlay controllers | Optional | **On** | **Tagged** |
-| **60** | **IoT / Media** | `10.60.0.0/24` | Sonos, Apple TVs, smart TVs, voice assistants, appliances | Optional | **On** | **Tagged** |
-| **70** | **Guest** | `10.70.0.0/24` | Visitor WiFi / isolated guest jacks | Off | Off | **Tagged** |
+| **1** *(Default)* | **Main / Control** | `10.10.0.0/24` *(or `192.168.1.0/24`)* | UniFi (GW/USW/APs), **Crestron** (`CP4-R`/`TSW`/`TST-1080`), **Lutron** (`HQP7`/`RR-PROC3`/`Q-POE-PNL`), **DM NAX `Adapter 1`** (Control/AirPlay/Spotify), **DoorBird** *(fixed DHCP IP + MAC Allowlist on outdoor switch port)*, cameras/NVR, owner laptops/phones/iPads, Apple TV, Sonos | **Off** *(required for Lutron `224.0.37.42`, mDNS, AirPlay, DoorBird)* | **On** *(paired with Guest `70`)* | **Native (Untagged)** |
+| **30** *(only if AVoIP)* | **AVoIP** *(wired only)* | `10.30.0.0/24` | **Crestron DM NVX**, **DM NAX `Adapter 2`** (AoIP/AES67), **Dante**, **Q-SYS**, NDI | **On** + 1 manual Querier + Fast Leave | **Off** | **NEVER** *(prevents WiFi collapse)* |
+| **70** | **Guest** | `10.70.0.0/24` | Visitor WiFi (blocked from LAN/Crestron/Lutron/cameras, **allowed AirPlay 2 & Spotify Connect to `NAX_Streaming_Targets`**) | Off | **On** *(paired with `VLAN 1`)* | **Tagged** |
 
-### Management VLAN Adoption-Loop Guard
-UniFi hardware defaults to management on **VLAN 1 (Default)**. If migrating management to a custom VLAN (e.g., `VLAN 10`), ensure every gateway/switch/AP uplink passes that VLAN **before** changing the per-device *Network Override* (Management Network), or downstream switches/APs will drop into adoption loops.
-
-### Control (`VLAN 20`) vs. AVoIP (`VLAN 30`) Separation
-- **Always separate** on medium/large residential and commercial sites:
-  1. Lutron officially requires unregistered multicast (`224.0.37.42`, UDP `2647`) to flood locally (**IGMP Snooping OFF**), whereas DM NVX/NAX/Dante require **IGMP Snooping ON + Fast Leave + manual IGMP Querier + Drop/Mrouter Unknown Multicast**.
-  2. Keeps high-bitrate NVX streams (`750–950 Mbps`/stream) and PTPv2 clocking strictly off AP trunks and away from control processors.
-  3. Allows enabling Jumbo Frames strictly on AVoIP if required by non-Crestron AVoIP gear without breaking 1500-MTU control endpoints (note: DM NVX and DM NAX do **not** require Jumbo Frames).
-- **Converge only** on small single-switch audio-only jobs where IGMP Snooping + manual Querier + forward-unknown-multicast are verified and no APs carry the converged VLAN.
+> **Why this works cleanly:** Crestron, Lutron, DoorBird (Rava SIP + `TCP 9783`), owner iPads (`Crestron Home App`, `Lutron App`, `AirPlay 2`), and DM NAX `Adapter 1` all share L2 on `VLAN 1` with **zero cross-VLAN discovery friction**, while `VLAN 30` keeps multicast AVoIP wired-only and air-gapped, and `VLAN 70` isolates guests.
+> **DM NAX Subnet Guard:** Never use `10.10.10.0/24` (or `/16` overlapping it) — DM NAX reserves `10.10.10.xxx` for internal bridging.
 
 ---
 
-## 2. UniFi Network 9.x / 10.x Zone-Based Firewall (ZBF)
+## 2. UniFi Zone-Based Firewall (ZBF) — Minimal 3-VLAN + Guest AirPlay 2 / Spotify Connect to NAX
 
-Configured under **Settings → Security → Traffic & Firewall Rules** (Zone Matrix). Policies evaluate **top-down** — place explicit `Allow` rules **above** inter-zone `Block` rules.
+Configured under **Settings → Security → Traffic & Firewall Rules** (Zone Matrix, evaluated **top-down**).
 
 ### Zone Mapping
-- `Internal` *(built-in)*: `VLAN 50` (Main/Trusted) + `VLAN 1/10` (or place Management in a dedicated `Management` custom zone for stricter admin isolation)
-- `Control` *(custom)*: `VLAN 20`
-- `AVoIP` *(custom)*: `VLAN 30`
-- `Security` *(custom)*: `VLAN 40`
-- `IoT` *(custom or DMZ)*: `VLAN 60`
-- `Hotspot` *(built-in)*: `VLAN 70` (Guest)
-- `Gateway` *(built-in)*: UniFi Console router interfaces (DNS, DHCP, mDNS proxy, Web UI/SSH)
+- `Internal` *(built-in)*: `VLAN 1` (Main / Control / Management)
+- `AVoIP` *(custom)*: `VLAN 30` (wired NVX / NAX Adapter 2 / Dante)
+- `Guest_Media` *(custom — preferred over rigid Hotspot auto-block so AirPlay/Spotify rules evaluate cleanly)*: `VLAN 70`
+- `Gateway` *(built-in)*: UniFi Console router interfaces
 - `External` *(built-in)*: WAN interfaces
 
-### Required Policy Matrix
+### UniFi Setup for Guest (`VLAN 70`) → DM NAX (`Adapter 1`) AirPlay 2 & Spotify Connect
+1. **Create Network Object / IP Group `NAX_Streaming_Targets`:** Add ONLY the fixed/reserved IPs of the **DM NAX `Adapter 1`** streaming units (`DM-NAX-8ZSA`, `4ZSP`, `4ZSA-50`) and any guest-castable Apple TV / Sonos targets.
+2. **Gateway mDNS Proxy (`Settings → Networks → mDNS Proxy`):** Set to **Custom** selecting **`VLAN 1 (Main/Control)`** and **`VLAN 70 (Guest)`** *(exclude `VLAN 30 AVoIP`)*.
+3. **Guest WiFi SSID (`VLAN 70`) Settings:**
+   - **`Client Device Isolation` = ON** (guests cannot talk to other guest devices).
+   - **`Multicast & Broadcast Control` = OFF** *(CRITICAL: turning this ON drops `_airplay._tcp`, `_raop._tcp`, and `_spotify-connect._tcp` mDNS announcements before guests see the NAX zones)*.
+4. **Exact ZBF Policy Order (Place `Allow` / explicit `Block` rules ABOVE blanket inter-zone `Block`):**
 
-| # | Source Zone | Destination Zone | Action | Ports / Protocol | Return Traffic / Notes |
+| # | Source Zone | Destination Zone / Object | Action | Ports / Protocol | Purpose & Return Traffic |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `Internal` (`50`) | `Control` (`20`) | **Allow** | TCP `443`, `41796` (SCIP), `49200` (CH5 WSS / Mobility), `50001` (Crestron Home App), `8081`, `8083` (Lutron LEAP) | **Auto Allow Return Traffic = ON** |
-| 2 | `Management/Admin` | `Control` (`20`) | **Allow** | TCP `22` (SSH/SFTP), `443`, `41796`, `49000` (Configure Pro WSS), `8081`, `8083`, `8902` (Lutron Designer 25.4+), `4548` | **Auto Allow Return Traffic = ON** |
-| 3 | `Control` (`20`) | `AVoIP` (`30`) | **Allow** | TCP `443`, `22`, `41794–41796`, Dante/AES67 control | **Auto Allow Return Traffic = ON** |
-| 4 | `Control` (`20`) | `IoT` (`60`) | **Allow** | Scoped per device IP/port (Sonos, Apple TV, TVs, legacy LIP TCP `23` if on IoT) | **Auto Allow Return Traffic = ON** |
-| 5 | `Internal`/`Control`/`IoT` | `Gateway` & Peer Zones | **Allow** | **UDP `5353`** (mDNS) | Required above block rules because stateless multicast bypasses stateful return tracking. Pair with Gateway **mDNS Proxy = Custom** (`50`, `20`, `60` only). |
-| 6 | `Control`/`IoT`/`Security`/`Hotspot` | `Gateway` | **Allow** then **Block** | Allow UDP `67/68` (DHCP), TCP/UDP `53` (DNS), UDP `123` (NTP); **Block** TCP `22`, `80`, `443` | Hardens UniFi Console admin plane from non-admin VLANs. |
-| 7 | `Control` (`20`) | `External` (WAN) | **Allow** | TCP `443`, `8883` (XiO Cloud & Lutron Cloud MQTTS), `7443`, `80`, UDP `123` | **Zero inbound WAN port forwards.** |
-| 8 | `AVoIP` (`30`) | `External`/`Internal`/`IoT`/`Hotspot` | **Block** | Any | Air-gaps AVoIP multicast fabric. |
-| 9 | `Security` (`40`) | `Internal`/`Control`/`AVoIP`/`IoT` | **Block** | Any *(except explicit SIP/RTSP intercom ports to TSW if needed)* | Isolates cameras/intercoms. |
-| 10 | `Control`/`IoT` | `Internal` (`50`) | **Block** | Unsolicited New | Return traffic handled automatically by Policy #1. |
+| 1 | `Guest_Media` (`70`) | `Gateway` | **Allow** then **Block** | Allow `UDP 67/68` (DHCP), `TCP/UDP 53` (DNS), **`UDP 5353`** (mDNS); **Block** `TCP 22, 80, 443` | Gives guests internet + mDNS while blocking UniFi Console admin UI/SSH. |
+| 2 | `Guest_Media` (`70`) | `Internal` → `NAX_Streaming_Targets` | **Block** *(explicit deny)* | **`TCP 22, 80, 443, 41794–41796, 49000, 49200, 50001`** | Protects NAX Web UI (`80/443`), SSH (`22`), and Crestron CIP/SCIP even on the target IPs. |
+| 3 | `Guest_Media` (`70`) | `Internal` → `NAX_Streaming_Targets` | **Allow** | **AirPlay 2 + Spotify Connect:** `TCP 4070, 5000, 7000, 7100, 57621, 49152–65535`; `UDP 5353, 6000–6005, 49152–65535` | Enables local AirPlay 2 & Spotify Connect casting (**Auto Allow Return Traffic = ON**). *(Spotify Connect also works via WAN cloud if NAX `Adapter 1` has outbound `443/4070`.)* |
+| 4 | `Guest_Media` (`70`) | `Internal` (`1`) & `AVoIP` (`30`) | **Block** | Any | Blocks guests from Crestron processors, Lutron, DoorBird, cameras, switches, and owner devices. |
+| 5 | `Guest_Media` (`70`) | `External` (WAN) | **Allow** | Any | Guest internet access. |
+| 6 | `Internal` (`1`) | `AVoIP` (`30`) | **Allow** | `TCP 22, 443, 41794–41796`, Dante/AES67 control | Allows Crestron processor & installer laptop to manage single-NIC NAX/NVX/Dante endpoints (**Auto Allow Return = ON**). |
+| 7 | `AVoIP` (`30`) | `External` / `Internal` / `Guest_Media` | **Block** | Any | Air-gaps AVoIP multicast fabric (stateful return handled by Rule #6). |
+
+> **Optional Commercial / Strict-IT Expansion (7 VLANs):** Only when corporate IT mandates full segmentation, split `VLAN 1` into `Management (1/10)`, `Control (20)`, `Security (40)`, `Main (50)`, and `IoT (60)` (`python scripts/network_audit.py plan --preset enterprise`), adding explicit ZBF rules for Crestron (`443, 41796, 49000, 49200, 50001`), Lutron (`8081, 8083, 8902`), and DoorBird (`80, 443, 554, 5060+RTP, 9783+`).
 
 ---
 
 ## 3. Switch Port Profiles, RSTP & Advanced Switch Standards
 
 ### Native vs. Tagged VLAN Management (`Port Manager` / `rest/portconf`)
-- **Access Ports** (Crestron, Lutron, NVX, NAX, Dante, cameras, workstations):
-  - `Native VLAN`: Target VLAN (`20`, `30`, `40`, `50`, `60`)
-  - `Tagged VLAN Management`: **`Block All`** (`tagged_vlan_mgmt: "block_all"`, `forward: "native"`)
-- **Access Point (AP) Trunk Ports**:
-  - `Native VLAN`: Management (`1` or `10`)
-  - `Tagged VLAN Management`: **`Custom`** — ONLY wireless SSID VLANs (`50`, `60`, `70`, and `20` *only* if a Control WiFi SSID exists). **NEVER include `VLAN 30 AVoIP`.**
-- **Switch-to-Switch & Gateway Uplinks**:
-  - `Native VLAN`: Management (`1` or `10`)
-  - `Tagged VLAN Management`: **`Allow All`** (or `Custom` with all required downstream VLANs).
+- **Main / Control Access Ports** (Crestron, Lutron, DM NAX `Adapter 1`, cameras, owner PCs):
+  - `Native VLAN`: `VLAN 1` | `Tagged VLAN Management`: **`Block All`**
+  - **Outdoor DoorBird Port Hardening:** On `VLAN 1`, enable **UniFi Port MAC Allowlist** pinned strictly to the DoorBird's `1c:ca:e3:...` MAC so the exposed exterior Cat6 cable cannot be hijacked.
+- **AVoIP Access Ports** (DM NVX, DM NAX `Adapter 2`, single-NIC `AUD-IO`/`BTIO`, Dante):
+  - `Native VLAN`: `VLAN 30` | `Tagged VLAN Management`: **`Block All`** + UniFi **Pro AV QoS Profile**
+- **Single-Cable 802.1Q DM NAX Ports** (`DM-NAX-XSP` PoE+ behind TVs, `4ZSA-50`, `8ZSA`/`4ZSP`/`AMP-X300` FW 3.2+ using onboard 802.1Q VLAN Tagging):
+  - `Native VLAN`: `VLAN 1` (Control/Management/Streaming untagged) | `Tagged VLAN Management`: **`Custom`** → **ONLY `VLAN 30 (AVoIP)`** + UniFi **Pro AV QoS Profile** + `PoE: Auto` (for `XSP`).
+- **Access Point (AP) Trunk Ports:**
+  - `Native VLAN`: `VLAN 1` | `Tagged VLAN Management`: **`Custom`** → select **ONLY `VLAN 70 (Guest)`** *(NEVER include `VLAN 30 AVoIP`!)*.
+- **Switch-to-Switch & Gateway Uplinks:**
+  - `Native VLAN`: `VLAN 1` | `Tagged VLAN Management`: **`Allow All`** (plus UniFi **Pro AV QoS Profile** on every trunk carrying `VLAN 30`).
 
 ### RSTP Priorities & Loop Hygiene
-Never leave all switches at default `32768` (causes random root bridge elections and drops if a Sonos speaker or daisy-chained device advertises a lower bridge ID).
+Never leave all switches at default `32768` (prevents Sonos / daisy-chained devices from winning Root Bridge).
 - **Mode:** **RSTP**
-- **Priority Hierarchy (multiples of `4096`):**
-  - Core / Aggregation Switch (Root Bridge): **`4096`** *(reserves `0` for future upstream core)*
-  - Distribution / MDF–IDF Switches: **`8192`**
-  - Access / Edge Switches: **`16384`**, **`20480`**, **`32768`** (+`4096` per hop)
+- **Priority Hierarchy (multiples of `4096`):** Core/Agg **`4096`** → Distribution **`8192`** → Access **`16384`** / **`20480`** / **`32768`**.
 - **Access Ports:** Enable **STP Edge** + **BPDU Guard**.
-- **Wireless Meshing:** **OFF globally** when all APs are hardwired (eliminates wired-to-wireless bridge loops).
+- **Wireless Meshing:** **OFF globally** when all APs are hardwired.
 
 ### Switch Feature Settings
 
 | Feature | Recommended Setting | AV / Automation Rationale |
 | :--- | :--- | :--- |
 | **EEE (802.3az / Green Ethernet)** | **OFF** | Breaks Crestron static IP/wake (OLH 5764) and injects PTPv2 jitter on NAX/Dante. |
-| **Flow Control (802.3x)** | **OFF** on AVoIP/Control | PAUSE frames add jitter to PTPv2/Dante/NVX; use selectively only for non-realtime 10G→1G bulk transfers. |
-| **Jumbo Frames (MTU 9000/9216)** | **OFF (1500 MTU)** default | Not required by DM NVX or DM NAX; mismatched MTU across hops causes silent frame drops. Enable only if every switch + NIC on a dedicated VLAN requires it. |
-| **Storm Control** | **OFF** on AVoIP/discovery ports; tuned PPS on user ports | Aggressive multicast PPS limits throttle PTPv2 (`UDP 319/320`), NVX, and mDNS. |
-| **Loop Protection** | **ON** on edge/wall jacks | Permanently disables a looped port until manually re-enabled in UI (protects against unmanaged mini-switches). |
-| **Port Isolation** | **OFF** on Control/AVoIP/LAN/APs; **ON** only on Guest/untrusted CCTV | Blocks same-switch L2 east-west comms (`224.0.37.42`, CIP, LEAP, roaming). |
-| **LLDP-MED** | **ON** | Required for TSW-x70/x80 to negotiate `15 W`/`18 W` instead of reserving full `30 W` PoE+ Class 4. |
-| **PoE Budget Headroom** | Keep **20–30% spare wattage** | Prevents sequential port shutdowns during cold boot / thermal peak. Use solid pure copper Cat6/6A (never CCA). |
+| **Flow Control (802.3x)** | **OFF** on AVoIP/Control | PAUSE frames add jitter to PTPv2/Dante/NVX. |
+| **Jumbo Frames (MTU 9000/9216)** | **OFF (1500 MTU)** | Not required by DM NVX or DM NAX; MTU mismatch drops packets. |
+| **Storm Control** | **OFF** on AVoIP/discovery ports | Throttles PTPv2 (`UDP 319/320`) and mDNS. |
+| **Loop Protection** | **ON** on edge/wall jacks | Permanently disables looped ports until manually cleared. |
+| **Port Isolation** | **OFF** on `VLAN 1`/`VLAN 30`/AP ports | Blocks L2 Lutron `224.0.37.42`, Crestron CIP, DoorBird, and WiFi roaming. |
+| **LLDP-MED** | **ON** | Lets `TSW-x70/x80` negotiate `15 W`/`18 W` instead of reserving `30 W` PoE+ Class 4. |
+| **PoE Budget Headroom** | Keep **20–30% spare wattage** | Prevents sequential shutdowns on cold boot. Use solid copper Cat6/6A (never CCA). |
 
 ---
 
 ## 4. Critical UniFi Hardware Caveats
 
-1. **UDM-Pro / UDM-SE / UDM-Pro Max Built-In 8-Port Switch:** All 8 RJ45 ports share a **single 1 Gbps uplink to the CPU**, lack LACP/LAG, and lack full enterprise STP root controls. **Rule:** Connect the Core/Aggregation USW switch to the UDM's **10 GbE SFP+ LAN port**; reserve built-in RJ45 ports only for low-bandwidth management/IoT.
-2. **USW-Flex-Mini:** **No STP/RSTP**, **no LACP/LAG**, **no custom multi-VLAN trunks**, **no 802.1X**. **Rule:** Never use in AV racks, AP uplinks, or anywhere a loop or AVoIP can occur.
-3. **USW-Flex-2.5G-8:** Flow Control operates only within internal port groups (ports 1–4 vs. 5–10).
-4. **USW PoE Lite:** Rebooting a VoIP phone with a daisy-chained PC can trigger an LLDP-MED failure dropping the phone onto the native VLAN.
-5. **UCG-Max / UCG-Fiber:** Verify exact built-in switch backplane/STP datasheet specs before routing AVoIP through built-in ports; prefer an external USW Pro/Pro Max/Aggregation core switch.
+1. **UDM-Pro / UDM-SE / UDM-Pro Max Built-In 8-Port Switch:** Shares a **single 1 Gbps uplink to CPU**, no LACP, limited STP. Connect Core/AVoIP USW via **10 GbE SFP+ LAN port**.
+2. **USW-Flex-Mini:** **No STP/RSTP**, **no LACP**, **no custom multi-VLAN trunks**, **no 802.1X** — never deploy in AV racks or AP trunks.
+3. **USW-Flex-2.5G-8:** Flow Control applies only within internal port groups (1–4 vs. 5–10).
+4. **USW PoE Lite:** Daisy-chained PC behind VoIP phone can trigger LLDP-MED fallback on reboot.
+5. **UCG-Max / UCG-Fiber:** Verify built-in switch backplane/STP specs before placing AVoIP on built-in ports; prefer an external USW Pro/Pro Max/Aggregation core switch.

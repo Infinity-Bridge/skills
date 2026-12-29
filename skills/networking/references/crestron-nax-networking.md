@@ -4,21 +4,40 @@ Dedicated deep-dive for designing, commissioning, integrating (Crestron Home, SI
 
 ---
 
-## 1. DM NAX Hardware Matrix (NICs, Traffic Isolation & PoE)
+## 1. DM NAX Hardware Matrix (NICs, 802.1Q VLAN Tagging, Traffic Isolation & PoE)
 
-> **No Native 802.1Q Tagging:** DM NAX endpoints do **NOT** support 802.1Q VLAN tagging on a single Ethernet port. Physical dual-NIC **Traffic Isolation** (two untagged switch access ports on separate VLANs) is the only supported onboard VLAN separation method.
+> **Two Supported VLAN Separation Modes (FW 3.2+):**
+> 1. **IEEE 802.1Q VLAN Tagging (Single-Cable Trunk — Modern FW 3.2+):** Under *Settings → Port Configuration / Port Selection*, supported DM NAX models (`8ZSA`, `4ZSP`, `16AIN`, `XSP`, `AMP-X300`, `4ZSA-50`) can create **up to 10 virtual network interfaces**, assigning each a **Physical Port (`LAN 1`/`LAN 2`)**, **`Tagged` + `VLAN ID` (802.1Q)**, and specific **Traffic Types** (`Management`, `Control`, `AoIP/AES67`, and individual streaming/media player zones).
+> 2. **Physical Dual-NIC Traffic Isolation (Two Untagged Access Ports):** On dual-RJ45 models, map Control/Management/Streaming to `LAN 1` (`VLAN 1`) and AoIP/AES67 to `LAN 2` (`VLAN 30`) on separate untagged switch access ports (works on all firmware versions including pre-3.2).
+>
+> **CRITICAL Lockout & Daisy-Chain Warnings:**
+> - Enabling **Port Configuration / Isolation disables Ethernet daisy-chaining**.
+> - **Configure the UniFi switch trunk FIRST** (`Native = VLAN 1`, `Tagged = Custom [VLAN 30]`) and keep **Management untagged on `VLAN 1`**; checking `Tagged` on the Management interface before the switch tags that VLAN immediately locks you out of the Web UI!
 
-| Model | Role | Ethernet Ports | Traffic Isolation (`Adapter 2`) | Power / PoE Spec | Streaming Services (AirPlay 2 / Spotify) |
+| Model | Role | Ethernet Ports | VLAN Tagging (802.1Q) / Traffic Isolation | Power / PoE Spec | Streaming Services (AirPlay 2 / Spotify) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`DM-NAX-8ZSA`** | 8-Zone Streaming Amp (150W/ch @ 8Ω) | **2× RJ45** (100/1000) | **Yes** (`Ethernet 1` / `Ethernet 2`) | AC Mains (No PoE) | **Yes** (per-zone media players) |
-| **`DM-NAX-4ZSP`** | 4-Zone Streaming Preamp | **2× RJ45** (100/1000) | **Yes** (`Adapter 1` / `Adapter 2`) | AC Mains (No PoE) | **Yes** (per-zone media players) |
-| **`DM-NAX-16AIN`** | 16-Channel Analog Audio Encoder | **2× RJ45** (100/1000) | **Yes** (`Adapter 1` / `Adapter 2`) | AC Mains (No PoE) | No (encoder) |
-| **`DM-NAX-AMP-X300`** | Multi-Ch LoZ/70V/100V Amp (4×75W / 300W) | **2× RJ45** (100/1000) | **Yes** (`Adapter 1` / `Adapter 2`) | AC Mains (No PoE) | No |
-| **`DM-NAX-XSP`** | 8K Smart Display eARC/Atmos NAX Bridge | **2× RJ45** | **Yes** (`Adapter 1` / `Adapter 2`) | **PoE+ 802.3at Class 4** (14 W max; 25.5 W PSE) | No |
-| **`DM-NAX-4ZSA-50`** | 4+1 Zone Compact GaN Amp (50W/ch) | **1× RJ45** | No (single NIC) | AC Mains (No PoE) | **Yes** |
-| **`DM-NAX-AUD-IO`** | Compact 2-in/2-out Analog NAX Interface | **1× RJ45** (100/1000) | No (single NIC) | **PoE 802.3af Class 0** (~5 W typ, 12.95 W max) | No |
-| **`DM-NAX-BTIO-100-1G`** | 1-Gang Wall-Plate Bluetooth + 3.5mm NAX | **1× RJ45** | No (single NIC) | **PoE 802.3af** | Local Bluetooth |
-| **`DM-NVX-360`/`363`/`384`** | Video + Secondary AES67/DM NAX Audio | 1× or 2× RJ45 *(SKU dependent)* | Dual-NIC SKUs only | PoE+ / UPOE / AC *(by SKU)* | No |
+| **`DM-NAX-8ZSA`** | 8-Zone Streaming Amp (150W/ch @ 8Ω) | **2× RJ45** (100/1000) | **Yes** — 802.1Q (FW 3.2+, up to 10 ifaces) & Dual-NIC (`LAN 1`/`LAN 2`) | AC Mains (No PoE) | **Yes** (per-zone media players) |
+| **`DM-NAX-4ZSP`** | 4-Zone Streaming Preamp | **2× RJ45** (100/1000) | **Yes** — 802.1Q (FW 3.2+, up to 10 ifaces) & Dual-NIC | AC Mains (No PoE) | **Yes** (per-zone media players) |
+| **`DM-NAX-16AIN`** | 16-Channel Analog Audio Encoder | **2× RJ45** (100/1000) | **Yes** — 802.1Q & Dual-NIC | AC Mains (No PoE) | No (encoder) |
+| **`DM-NAX-AMP-X300`** | Multi-Ch LoZ/70V/100V Amp (4×75W / 300W) | **2× RJ45** (100/1000) | **Yes** — 802.1Q & Dual-NIC | AC Mains (No PoE) | No |
+| **`DM-NAX-XSP`** | **8K Smart Display Controller + HDMI eARC/Atmos/DTS:X DSP Downmix NAX Encoder/Decoder** | **2× RJ45** (100/1000) | **Yes** — 802.1Q (ideal for single PoE+ TV drop!) & Dual-NIC | **PoE+ 802.3at Type 2 Class 4** (14 W max; 25.5 W PSE) | No (extracts TV smart-app eARC audio) |
+| **`DM-NAX-4ZSA-50`** | 4+1 Zone Compact GaN Amp (50W/ch) | **1× RJ45** | **Yes** — 802.1Q VLAN Tagging on single port (verify FW 3.2+) | AC Mains (No PoE) | **Yes** |
+| **`DM-NAX-AUD-IO`** | Compact 2-in/2-out Analog NAX Interface | **1× RJ45** (100/1000) | Single NIC (place untagged on `VLAN 30` unless FW exposes 802.1Q) | **PoE 802.3af Class 0** (~5 W typ, 12.95 W max) | No |
+| **`DM-NAX-BTIO-100-1G`** | 1-Gang Wall-Plate Bluetooth + 3.5mm NAX | **1× RJ45** | Single NIC (place untagged on `VLAN 30` unless FW exposes 802.1Q) | **PoE 802.3af** | Local Bluetooth |
+| **`DM-NVX-360`/`363`/`384`** | Video + Secondary AES67/DM NAX Audio | 1× or 2× RJ45 *(SKU dependent)* | Dual-NIC / 802.1Q per SKU | PoE+ / UPOE / AC *(by SKU)* | No |
+
+### Deep Dive: `DM-NAX-XSP` Behind Smart TVs (8K + eARC + PoE+ + Single-Cable 802.1Q)
+- **AV Capabilities:** HDMI pass-through up to **8K60 (4:2:0) / 8K30 (4:4:4) / 4K120 (4:4:4)** with HDR10/HDR10+/Dolby Vision & HDCP 2.3. Extracts **Dolby Atmos, Dolby TrueHD, DD+, DTS:X, DTS-HD MA** from Smart TV streaming apps via **HDMI eARC** (or HDMI input), performs onboard **DSP 2-channel stereo downmix**, and publishes a **DM NAX / AES67** stream to the network (also decodes incoming NAX/AES67 audio).
+- **Recommended Single-Cable UniFi Wiring (1 PoE+ Cat6 behind the TV):**
+  1. Connect `DM-NAX-XSP` `LAN 1` to a **UniFi PoE+ (`802.3at`) Pro/Pro Max/Enterprise switch port** configured as a **Custom Trunk**:
+     - `Native VLAN`: **`VLAN 1 (Main/Control)`**
+     - `Tagged VLAN Management`: **`Custom`** → allow **ONLY `VLAN 30 (AVoIP)`**
+     - `Pro AV QoS Profile`: **`Crestron`** (applied on this port + uplinks), `PoE`: **`Auto`**, `EEE`: **`OFF`**
+     ```powershell
+     python scripts/unifi_tool.py --profile <site> set-port --switch "<switch>" --ports <idx> --native-vlan 1 --tagged custom --allow-vlans 30 --poe auto --name "DM-NAX-XSP-TV" --apply
+     ```
+  2. On `DM-NAX-XSP` Web UI (*Settings → Port Configuration*): keep **Management / Control untagged** (`VLAN 1`) and create a **Tagged `VLAN 30`** interface for **AoIP / DM NAX / AES67** on `LAN 1` (no default gateway on the `VLAN 30` AoIP interface!).
+  3. **Smart TV Ethernet Pitfall:** Do **NOT** daisy-chain the Smart TV into `DM-NAX-XSP` `LAN 2` if `Port Configuration` is enabled (daisy-chaining is disabled) or if `DM-NAX-XSP` sits untagged on air-gapped `VLAN 30` (the TV would lose internet!). Give the Smart TV its own `VLAN 1` drop or WiFi.
 
 ---
 
@@ -35,14 +54,17 @@ Enable **Traffic Isolation** in the device Web UI (*Settings → Port Selection 
      - Enable UniFi Gateway **mDNS Proxy = Custom** including `Main (50)` and `Control (20)` (and add ZBF `Allow UDP 5353` above block rules) so iPhones/iPads discover AirPlay 2 (`_airplay._tcp`, `_raop._tcp`) and Spotify Connect (`_spotify-connect._tcp`).
      - Allow `VLAN 50 → Control NIC IP` in ZBF (AirPlay/Spotify casting uses TCP `7000`, `5000`, `4070`, plus ephemeral RTSP/RTP ports; simplest clean ZBF rule is `Internal (50) → DM NAX Control IP Group: Allow` with **Auto Allow Return Traffic = ON**).
      - Allow `VLAN 20 → External (WAN)` outbound `TCP 443` and `TCP 80` (and DNS `53`, NTP `123`) for cloud music token auth and audio streams.
+   - **Guest WiFi (`VLAN 70`) → DM NAX `Adapter 1` (AirPlay 2 & Spotify Connect):**
+     - Enable Gateway **mDNS Proxy = Custom** selecting **`VLAN 1 (Main/Control)`** + **`VLAN 70 (Guest)`** *(exclude `VLAN 30 AVoIP`)*.
+     - On Guest SSID: keep **`Client Device Isolation = ON`**, set **`Multicast & Broadcast Control = OFF`** (so guests receive `_airplay._tcp` / `_raop._tcp` / `_spotify-connect._tcp`).
+     - In UniFi ZBF (top-down order): (1) **Block** `Guest → NAX_Streaming_Targets` admin/control ports (`TCP 22, 80, 443, 41794–41796, 49000, 49200, 50001`), (2) **Allow** `Guest → NAX_Streaming_Targets` AirPlay 2 + Spotify Connect ports (`TCP 4070, 5000, 7000, 7100, 57621, 49152–65535`, `UDP 5353, 6000–6005, 49152–65535`, **Auto Allow Return = ON**), (3) **Block** `Guest → All other Internal/AVoIP`. See [unifi-architecture-and-vlans.md](unifi-architecture-and-vlans.md).
 2. **AoIP / NAX Media NIC (Untagged Access Port on `VLAN 30 AVoIP`, `Tagged = Block All`):**
    - Carries ONLY: **PTPv2** (`224.0.1.129` UDP `319/320`), **SAP** (`224.2.127.254` UDP `9875`), and **AES67 RTP/RTCP** (`UDP 5004/5005`, `239.x.x.x`).
    - Completely air-gapped from WAN, Guest, and WiFi AP trunks. No gateway required on Adapter 2 if all AoIP devices are on `VLAN 30` (avoids dual-default-gateway confusion — configure default gateway ONLY on the Control/Media adapter!).
 
-### C. Single-NIC NAX Devices (`DM-NAX-4ZSA-50`, `DM-NAX-AUD-IO`, `DM-NAX-BTIO`)
-- Place untagged on **`VLAN 30 AVoIP`** (`Tagged = Block All`) because PTPv2 (`TTL = 1`) and AoIP multicast cannot route across VLANs.
-- Allow Crestron processor (`VLAN 20`) → single-NIC NAX IPs (`VLAN 30`) via UniFi ZBF (`TCP 41796`, `41794`, `443`, `22` + Auto Allow Return ON).
-- *(Special case — `DM-NAX-4ZSA-50` using AirPlay 2 / Spotify on single NIC: requires either placing `4ZSA-50` on a converged Control+Audio VLAN with strict IGMP Snooping+Querier+no-AP-trunk, or permitting targeted unicast/mDNS from `VLAN 50` and outbound WAN `443` ONLY for the `4ZSA-50` IP on `VLAN 30` while keeping `VLAN 30` pruned from AP trunks.)*
+### C. Single-Cable 802.1Q VLAN Tagging vs. Single-NIC Untagged NAX Devices
+- **With 802.1Q VLAN Tagging (FW 3.2+ on `8ZSA`, `4ZSP`, `4ZSA-50`, `XSP`, `16AIN`, `AMP-X300`):** Connect a single RJ45 cable to a UniFi Custom Trunk (`Native = VLAN 1 Main/Control`, `Tagged = Custom [VLAN 30 AVoIP]`, Pro AV QoS ON). Keep Management/Control/AirPlay/Spotify untagged on `VLAN 1`, and tag **AoIP/AES67** onto `VLAN 30` (no default gateway on the AoIP interface). You can even create separate tagged interfaces per streaming zone if a multi-tenant/guest VLAN design requires it (up to 10 interfaces per unit).
+- **Single-NIC Devices Without 802.1Q (`DM-NAX-AUD-IO`, `DM-NAX-BTIO`):** Place untagged on **`VLAN 30 AVoIP`** (`Tagged = Block All`) because PTPv2 (`TTL = 1`) and AoIP multicast cannot route across VLANs, and allow Crestron (`VLAN 1`) → NAX IP (`VLAN 30`) via UniFi ZBF (`TCP 41796, 41794, 443, 22` + Auto Allow Return ON).
 
 ---
 

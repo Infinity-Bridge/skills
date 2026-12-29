@@ -13,7 +13,7 @@ Keep **<= 3–4 SSIDs per AP radio** to avoid beacon airtime degradation. Always
 | **BSS Transition (802.11v)** | **ON** | **ON** *(disable only if heavy masonry causes ping-pong)* | **OFF** *(stationary IoT)* | **ON** |
 | **UAPSD (WMM Power Save)** | **ON** *(mobile battery)* | **OFF** *(prevents CIP socket sleep drops)* | **OFF** *(prevents IoT drops)* | **ON** |
 | **Multicast Enhancement (IGMPv3)** | **ON** in med/large AirPlay/Sonos sites *(requires switch IGMP Snooping+Querier)*; **test OFF** if Lutron App/HomeKit shows "No Response" | **OFF** | **ON** *(only if Sonos/mDNS + IGMP Querier active)* | **OFF** |
-| **Multicast & Broadcast Control** | **OFF** *(ON breaks AirPlay/Sonos/Lutron/Crestron discovery unless MAC-whitelisted)* | **OFF** | **OFF** | **ON** |
+| **Multicast & Broadcast Control** | **OFF** *(ON breaks AirPlay/Sonos/Lutron/Crestron discovery unless MAC-whitelisted)* | **OFF** | **OFF** | **OFF** *(if Guests cast via AirPlay 2 / Spotify Connect to DM NAX; ON only for strictly isolated Guest)* |
 | **Proxy ARP** | **ON** *(large/high-density)*; OFF small sites | **OFF** | **OFF** | **ON** |
 | **Client Device Isolation** | **OFF** | **OFF** | **OFF** *(for Sonos/AirPlay; ON for isolated sensors)* | **ON** |
 | **DTIM Period** | **Auto** *(or `3` on 5 GHz for Apple battery/wake)* | **Auto** *(or `1` if wake/push lag occurs)* | **Auto** *(or `1` for legacy IoT)* | **Auto (`3`)** |
