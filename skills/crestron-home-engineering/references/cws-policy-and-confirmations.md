@@ -5,7 +5,7 @@
 InfinityBridge enforces `effectiveAiReadOnly = ai_read_only || ai_writable_until IS NULL || ai_writable_until <= NOW()` per project, scoped strictly to **`ibk_` API-key / MCP / Proxy AI clients** (human Cloud UI sessions remain unaffected):
 
 - **Read-only (`true`)**: allows `ib_cws_read`, `ib_webdriver_read`, `ib_files_read`, `ib_remote_read`, `ib_diagnostics(action="console")` safe queries (incl. `IPT -P:<slot>`), and `ib_fleet_read`. Rejects every mutation (including `ib_remote_write`) with `403 project_ai_read_only`.
-- **Writable (`false`)**: enables direct mutations and operational console commands for a **24h sliding window** (each successful MCP write slides `ai_writable_until` forward to `NOW() + 24h`, debounced 15 min; idle projects auto-relock). Unlock via `ib_projects_write(action="set_ai_read_only", projectId=..., aiReadOnly=false, confirm=true, confirmProjectName=..., durationHours=24)` (`owner`/`admin` role required). AI clients may lock (`aiReadOnly: true`) freely.
+- **Writable (`false`)**: enables direct mutations and operational console commands for up to a **24h sliding window** (each successful MCP write slides `ai_writable_until` forward to `NOW() + 24h`, debounced 15 min; idle projects auto-relock). AI `ibk_` clients may lock (`ib_projects_write(action="set_ai_read_only", aiReadOnly=true)`) freely, but cannot self-unlock (`403 project_ai_read_only`); an interactive human `owner`/`admin` unlocks via the **Standalone AI Access Popup** in Cloud UI or Proxy GPUI (`1..1440` min, max `24h`).
 
 ## 2. Denylist Architecture
 

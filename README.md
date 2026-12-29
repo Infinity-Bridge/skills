@@ -71,7 +71,7 @@ python sync_skills.py
 python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering --skill networking
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.6.2 --tag
+python sync_skills.py --ref v1.7.0 --tag
 ```
 
 ---
@@ -161,7 +161,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.6.2 --tag
+python sync_skills.py --ref v1.7.0 --tag
 ```
 
 ---
@@ -184,7 +184,7 @@ Base Streamable HTTP endpoint: **`https://infinity.homecontrol.cl/mcp`**
 | `?pid=` | `<processorId>` | Sets default target processor for that connection |
 | `?lock=` | `1`\|`true` *(requires `pid`)* | Locks connection to `?pid=` (`403 target_locked` on cross-`pid` calls) |
 
-> **Per-project AI write lock (24h sliding auto-relock):** Each project defaults to read-only for `ibk_` AI clients (`403 project_ai_read_only`). Unlocking via `ib_projects_write(action="set_ai_read_only")` requires **`owner`/`admin` role + exact `confirmProjectName` + `durationHours` (`1..24`, default `24`)**. Each successful MCP write slides the window forward by 24h; idle projects auto-relock.
+> **Per-project AI write lock (max 24h sliding auto-relock):** Each project defaults to read-only for `ibk_` AI clients (`403 project_ai_read_only`). AI clients may lock freely (`ib_projects_write(action="set_ai_read_only", aiReadOnly=true)`) but cannot self-unlock; an interactive human **`owner`/`admin`** unlocks via the **Standalone AI Access Popup** in Cloud UI (project header pill / sidebar row) or Proxy GPUI (project header pill) for `1..1440` min (max `24h`). Each successful MCP write slides the window forward by up to 24h; idle projects auto-relock.
 
 ### 3. Client Configuration
 
