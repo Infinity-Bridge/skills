@@ -70,7 +70,7 @@ When creating a thermostat with a room target, assign it via `ib_webdriver_mutat
 
 ### 2.1 Session & Security Model
 
-- `ib_files_read` / `ib_files_write` open a **short-lived server-side primary SFTP session** using vaulted credentials via `POST /api/processors/{pid}/sftp/session`:
+- `ib_files_read` / `ib_files_write` open a **short-lived server-side SFTP session** using vaulted credentials via `POST /api/processors/{pid}/sftp/session`:
   ```json
   {
     "targetId": "self",
@@ -78,9 +78,11 @@ When creating a thermostat with a room target, assign it via `ib_webdriver_mutat
     "nativeProtocol": "sftp"
   }
   ```
+- **Subordinate SSH/SFTP target credentials (MCP v1.3.0, both Crestron Home & `SIMPLAccess`):** `ib_files_read`, `ib_files_write`, `ib_diagnostics`, and `ib_console_write` accept an optional subordinate `targetId` plus `credentialMode: "primary" | "org-chdevice" | "saved"` (and `credentialId` UUID when `credentialMode === "saved"`). Cloud resolves vaulted credentials strictly server-side with **zero plaintext secrets** exposed to AI/MCP clients.
+- **Unified subordinate target registry:** manage registered subordinate LAN targets across both Crestron Home and `SIMPLAccess` via `ib_remote_read(action="targets")` / `ib_remote_write(action="targets_put")` (`GET`/`PUT /api/processors/{pid}/targets`, RFC1918 literal IPs only) or MCP Resource `infinitybridge://processor/{pid}/targets`; use `ib_files_read(action="targets")` (`GET /api/processors/{pid}/sftp/targets`) to inspect SFTP-capable targets and `binary.v2` capabilities.
 - Every file call passes header `x-sftp-session: <sessionId>`.
 - **Always close the session in `finally`** via `DELETE /api/processors/{pid}/sftp/session` with `x-sftp-session`.
-- Auth errors mapped by the backend: `409 native_session_required`, `403 forbidden`, `401 authentication_failed`, `426 binary_upgrade_required`, `503 processor_offline`, `502 native_connection_failed`.
+- Auth errors mapped by the backend: `409 native_session_required`, `403 forbidden`, `401 authentication_failed`, `409 ssh_host_key_untrusted`, `426 binary_upgrade_required`, `503 processor_offline`, `502 native_connection_failed`.
 - Never expose or log vaulted passwords or session secrets.
 
 ### 2.2 `PROTECTED_REMOTE_PATH_PREFIXES` (Hard-Denied)

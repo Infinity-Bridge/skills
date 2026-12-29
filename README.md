@@ -2,7 +2,7 @@
 
 Open collection of **AI Agent Skills** for Crestron engineering and field operations. Compatible with **Claude Code**, **Codex CLI**, **OpenCode**, **Cursor**, **Antigravity**, and any client supporting the [Agent Skills](https://agentskills.io) standard (`SKILL.md` + `references/` + `scripts/`).
 
-> **Standalone without InfinityBridge:** The Crestron engineering skills — **`crestron-construct-engineering`**, **`crestron-simplplus-simplsharp`**, and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use the InfinityBridge MCP server.
+> **Standalone without InfinityBridge:** The engineering skills — **`crestron-construct-engineering`**, **`crestron-simplplus-simplsharp`**, **`networking`**, and the local workflow of **`crestron-simpl-engineering`** — work **100% locally without an InfinityBridge account, Cloud MCP, or Proxy GPUI**. Only live remote processor operations use the InfinityBridge MCP server.
 
 ## Skill Ecosystem & End-to-End Nexus
 
@@ -17,6 +17,10 @@ SIMPL Windows (.smw -> .lpz) + All 4 Extender Families (Device/Helpers6, .chd, .
         ▼
 Live Processors & Fleet Operations (optional MCP / Cloud)
   [infinitybridge-field-ops]  ·  [crestron-home-engineering]
+        │  VLANs, switch ports, ZBF, WiFi, Pro AV QoS, IGMP/mDNS, LEAP/CIP/PTPv2
+        ▼
+Ethernet & WiFi Network Infrastructure (Ubiquiti UniFi + Crestron + Lutron + AVoIP)
+  [networking]
 ```
 
 Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` across both UI contracts (panel-agnostic) and SIMPL (`TP1_`, `TP2_`, `MOB1_` prefixes + `_press`, `_fb`, `_os`, `_lvl`, `_txt`).
@@ -29,7 +33,8 @@ Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` ac
 | [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.5.0` | **Yes — local `.smw`, all 4 extender families (Device/`Helpers6`, `.chd`, `.sgd`, `.dsj`), compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `extender_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
 | [`crestron-construct-engineering`](skills/crestron-construct-engineering/SKILL.md) | `1.3.0` | **Yes — local scaffold, Contract Extenders (`.cse2j`/`CheckChdIntegrity`-compliant `.chd`) + numeric/hybrid legacy joins, signal nomenclature, `Csig.*` reserved joins, offline overlay, theming, `.ch5z` build, PC preview/export & `.smw` multi-panel audit work standalone.** | Node 20/24 (or Construct bundled Node) + Python 3.10+ | `ch5_project_tool.py`, `ch5_build_deploy.py`, `ch5_multipanel_check.py` |
 | [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.3.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, OOBE commissioning contract, JSON recipes, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
-| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.5.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
+| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.6.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
+| [`networking`](skills/networking/SKILL.md) | `1.0.0` | **Yes — 100% standalone** | Any OS + Python 3.10+ (stdlib only) + optional UniFi Network 8.x/9.x/10.x controller/API key | `unifi_tool.py`, `network_audit.py` |
 
 ---
 
@@ -40,11 +45,11 @@ Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` ac
 Installs each skill directory complete with `SKILL.md`, `references/*.md`, and `scripts/*.py`:
 
 ```bash
-# Install all 5 skills (auto-detects installed agents)
+# Install all 6 skills (auto-detects installed agents)
 npx skills add Infinity-Bridge/skills
 
 # Install only the standalone engineering skills (no InfinityBridge required)
-npx skills add Infinity-Bridge/skills --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+npx skills add Infinity-Bridge/skills --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering --skill networking
 
 # Target specific agent(s) explicitly
 npx skills add Infinity-Bridge/skills --agent antigravity --agent opencode
@@ -63,10 +68,10 @@ Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Infinity-Bridge/skills
 python sync_skills.py
 
 # Install only standalone engineering skills
-python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering
+python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering --skill networking
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.4.2 --tag
+python sync_skills.py --ref v1.6.0 --tag
 ```
 
 ---
@@ -121,8 +126,22 @@ AI agents automatically load the matching skill when your prompt touches its dom
   - *(Live with MCP)* *"Audit the target CP4-R using `ib_cws_read(preset='audit', summaryOnly=true)`, then wire a toggle logic block to the Welcome sequence with `expectedRevision`."*
 
 ### 5. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
-- **Best for:** safe day-to-day fleet and processor operations across the **17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive), 5 Resources, and 6 Prompts** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock, licenses, telemetry policy, alarms & bounded SSE event snapshots), inventory, diagnostics (`IPT -P:<slot>`, `lan_diagnostics`), WebDriver/Lutron/IR thermostats (`.ir` sideload), CWS v2 presets & `dryRun`/`preSnapshot`/`readback` mutations, protected SFTP/FileOps, SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
+- **Best for:** safe day-to-day fleet and processor operations across the **19 MCP tools (8 RO / 2 Safe-Write / 9 Destructive), 6 Resources, and 6 Prompts** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock, licenses, telemetry policy, alarms & bounded SSE event snapshots), inventory, diagnostics (`IPT -P:<slot>`, `lan_diagnostics`), remote LAN relay (`ib_remote_read`/`ib_remote_write`: Crestron Ethernet/Cresnet/IP Table discovery, unified subordinate targets, TOFU TLS-pinned HTTP/HTTPS, bounded TCP probe/exchange), WebDriver/Lutron/IR thermostats (`.ir` sideload), CWS v2 presets & `dryRun`/`preSnapshot`/`readback` mutations, protected SFTP/FileOps & subordinate SSH (`primary`/`org-chdevice`/`saved` server-side credentials), SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
 - **Example prompt:** *"List online processors, bind the Main Controller as session target, check Lutron and IR overview, upload `tv.ir`, and verify with a readback."*
+
+### 6. `networking` *(100% standalone — Ubiquiti UniFi + Crestron + Lutron + AVoIP)*
+- **Best for:** designing, configuring, auditing, and troubleshooting Ubiquiti UniFi networks (Network 8.x–10.x, UDM/UCG/USW/U6/U7) carrying Crestron (4-Series, Crestron Home, Control Subnet, DM NAX, DM NVX), Lutron (HomeWorks QSX, RadioRA 3, Athena, LEAP/LIP, `224.0.37.42` multicast), and AES67/Dante AV-over-IP — including 7-VLAN architecture, Zone-Based Firewall, Pro AV QoS profiles, WiFi RF/roaming (`TST-1080`, iPads), and UniFi API automation (VLAN CRUD, per-port native/tagged VLAN & PoE assignment with uplink/AP-AVoIP safety guards, PoE power-cycle, and offline snapshot compliance audits).
+- **Direct CLI examples:**
+  ```powershell
+  python scripts/network_audit.py plan --preset residential --out .\network-plan.json
+  python scripts/network_audit.py lookup --vendor lutron
+  python scripts/unifi_tool.py --host https://192.168.1.1 export-snapshot --out .\site-snapshot.json
+  python scripts/network_audit.py audit --snapshot .\site-snapshot.json
+  python scripts/unifi_tool.py --host https://192.168.1.1 set-port --switch "USW-Pro-Max-48" --ports 1-8 --native-vlan 20 --tagged block_all --poe auto
+  ```
+- **Example prompts:**
+  - *"Audit this exported UniFi site snapshot for Crestron DM NAX, Lutron QSX, and AP VLAN leakage issues."*
+  - *"Create VLAN 20 (Control, IGMP Snooping OFF) and VLAN 30 (AVoIP, IGMP Snooping ON), then assign ports 1-8 on USW-Pro-Max-48 as Control access ports and ports 25-28 as AP trunks excluding VLAN 30."*
 
 ---
 
@@ -142,7 +161,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.4.2 --tag
+python sync_skills.py --ref v1.6.0 --tag
 ```
 
 ---
@@ -160,8 +179,8 @@ Base Streamable HTTP endpoint: **`https://infinity.homecontrol.cl/mcp`**
 
 | Query param | Values | Effect |
 |---|---|---|
-| `?profile=` | `all` *(default)* \| `home` \| `simpl` | Exposes `17`, `15`, or `11` tools |
-| `?readonly=` | `1`\|`true` | Exposes read-only tools only (`all`=`7`, `home`=`6`, `simpl`=`5`) |
+| `?profile=` | `all` *(default)* \| `home` \| `simpl` | Exposes `19`, `17`, or `13` tools |
+| `?readonly=` | `1`\|`true` | Exposes read-only tools only (`all`=`8`, `home`=`7`, `simpl`=`6`) |
 | `?pid=` | `<processorId>` | Sets default target processor for that connection |
 | `?lock=` | `1`\|`true` *(requires `pid`)* | Locks connection to `?pid=` (`403 target_locked` on cross-`pid` calls) |
 
@@ -267,7 +286,8 @@ skills/
     ├── crestron-simplplus-simplsharp/
     ├── crestron-simpl-engineering/
     ├── crestron-home-engineering/
-    └── infinitybridge-field-ops/
+    ├── infinitybridge-field-ops/
+    └── networking/
 ```
 
 ## Complementary Official Ecosystem (`Crestron/CrestronAISkills`)
@@ -281,4 +301,4 @@ copilot plugin marketplace add Crestron/CrestronAISkills
 
 ## Versioning & Source of Truth
 
-This repository (`Infinity-Bridge/skills`) is the **single source of truth** for all 5 skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.
+This repository (`Infinity-Bridge/skills`) is the **single source of truth** for all 6 skills. Each skill carries its own semantic version in `SKILL.md` frontmatter (`version: x.y.z`), and releases are published as immutable Git tags on GitHub.

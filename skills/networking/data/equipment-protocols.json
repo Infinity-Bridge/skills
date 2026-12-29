@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Extensible Ethernet protocol, port, multicast, DSCP, and PoE catalog for AV & automation equipment on Ubiquiti UniFi networks.",
+  "vendors": {
+    "crestron": {
+      "displayName": "Crestron Control & Crestron Home",
+      "recommendedVlan": 20,
+      "igmpSnooping": "off_if_pure_control_else_querier",
+      "eee8023az": "disabled_mandatory",
+      "ports": [
+        {"port": 22, "proto": "TCP", "service": "SSH / SFTP", "scope": "4-Series / Crestron Home", "crossVlan": "admin_only", "notes": "Toolbox console and file transfer"},
+        {"port": 443, "proto": "TCP", "service": "HTTPS / CH5 Assets / CWS / XiO Cloud", "scope": "4-Series / Crestron Home", "crossVlan": "recommended", "notes": "Web UI, HTML5 Web XPanel assets, Crestron Home Setup/CWS, outbound XiO Cloud"},
+        {"port": 8883, "proto": "TCP", "service": "XiO Cloud MQTTS", "scope": "Outbound WAN", "crossVlan": "outbound_wan", "notes": "MQTT over TLS to Azure IoT Hub (model dependent)"},
+        {"port": 41794, "proto": "TCP", "service": "CIP (Unencrypted)", "scope": "Legacy / 4-Series", "crossVlan": "avoid", "notes": "Prefer SCIP 41796 over cleartext CIP"},
+        {"port": 41794, "proto": "UDP", "service": "Crestron AutoDiscovery", "scope": "Local Subnet Broadcast", "crossVlan": "local_only", "notes": "Do not forward across VLANs; disable via autodiscovery off if hardened"},
+        {"port": 41795, "proto": "TCP", "service": "CTP (Legacy Console)", "scope": "Legacy Toolbox", "crossVlan": "block", "notes": "Use SSH TCP 22 instead"},
+        {"port": 41796, "proto": "TCP", "service": "SCIP (Secure CIP / TLS)", "scope": "4-Series / Crestron Home / TSW / Crestron ONE", "crossVlan": "recommended", "notes": "Encrypted Crestron control protocol"},
+        {"port": 49000, "proto": "TCP", "service": "Configure Pro WSS", "scope": "Crestron Home", "crossVlan": "admin_recommended", "notes": "WebSocket for Configure Pro desktop app"},
+        {"port": 49200, "proto": "TCP", "service": "CH5 Secure WebSocket / CP4-R Mobility", "scope": "4-Series HTML5 Web XPanel / Crestron Home CP4-R", "crossVlan": "recommended", "notes": "Default securewebsocketport; requires webserver allowsharedsession on if externally hosted"},
+        {"port": 50001, "proto": "TCP", "service": "Crestron Home App (TLS/CRPC)", "scope": "Crestron Home (CP4-R/MC4-R/PC4-R)", "crossVlan": "recommended", "notes": "iOS/Android/TSW Crestron Home mobile control"},
+        {"port": 5353, "proto": "UDP", "service": "mDNS / Bonjour", "scope": "Local Multicast 224.0.0.251", "crossVlan": "mdns_proxy", "notes": "Enable UniFi mDNS Proxy between Main (50) and Control (20)"}
+      ],
+      "poe": [
+        {"model": "TSW-770 / TSW-1070 / TSW-1080", "standard": "802.3at PoE+ (100BASE-TX)", "watts": "15W (18W w/ USB) with LLDP ON; 30W Class 4 if LLDP OFF", "notes": "Keep LLDP-MED ON; USB requires 802.3at"},
+        {"model": "TST-1080-DS / -DSW Dock", "standard": "24 VDC 1.25A (NOT PoE)", "watts": "6W panel / 30W PSU", "notes": "WiFi sticky client, max 4 predesignated APs; use dedicated 5GHz WPA2 SSID"},
+        {"model": "CEN-GWEXER", "standard": "802.3af / 802.3at PoE or 24 VDC", "watts": "<15.4W", "notes": "infiNET EX wireless gateway"}
+      ],
+      "cloudFqdns": ["*.crestron.io", "*.crestron.com", "*.azure-devices.net", "*.azurewebsites.net", "*.blob.core.windows.net"]
+    },
+    "crestron-avoip": {
+      "displayName": "Crestron DM NAX & DM NVX (AV-over-IP)",
+      "recommendedVlan": 30,
+      "igmpSnooping": "on_mandatory_with_single_querier_and_fast_leave",
+      "eee8023az": "disabled_mandatory",
+      "jumboFrames": "not_required_1500_mtu",
+      "forbiddenSubnets": ["10.10.10.0/24"],
+      "aes67Profile": {"sampleRateHz": 48000, "bitDepth": 24, "encoding": "L24", "packetTimeMs": 1.0, "stereoMbps": 2.93},
+      "ports": [
+        {"port": 319, "proto": "UDP", "service": "PTPv2 Event (IEEE 1588-2008)", "scope": "DM NAX / AES67 (224.0.1.129, Domain 0, TTL=1)", "crossVlan": "single_l2_only", "notes": "TTL=1 enforces single L2 VLAN; DSCP 56 (NAX/Dante) or 46 (strict AES67)"},
+        {"port": 320, "proto": "UDP", "service": "PTPv2 General", "scope": "DM NAX / AES67 (224.0.1.129, Domain 0, TTL=1)", "crossVlan": "single_l2_only", "notes": "DSCP 48 (NAX) or 56 (Dante) or 46 (strict AES67)"},
+        {"port": 5004, "proto": "UDP", "service": "AES67 / DM NAX RTP Audio Media", "scope": "Multicast 239.8.0.0-239.127.255.255", "crossVlan": "single_l2_only", "notes": "DSCP 46 (NAX/Dante) or 34 (strict AES67); 48kHz 24-bit 1ms (~2.93 Mbps stereo)"},
+        {"port": 5005, "proto": "UDP", "service": "AES67 / DM NAX RTCP", "scope": "AoIP Media VLAN", "crossVlan": "single_l2_only", "notes": "RTP Control Protocol companion to UDP 5004"},
+        {"port": 9875, "proto": "UDP", "service": "SAP Stream Announcement", "scope": "Multicast 224.2.127.254", "crossVlan": "single_l2_only", "notes": "AES67 stream discovery between DM NAX and Dante AES67 mode"},
+        {"port": 7000, "proto": "TCP", "service": "AirPlay 2 Control (DM NAX Streaming Units)", "scope": "Adapter 1 Control/Media NIC (8ZSA/4ZSP/4ZSA-50)", "crossVlan": "main_to_control_nax", "notes": "Pair with mDNS Proxy UDP 5353 between Main (50) and Control (20)"},
+        {"port": 4070, "proto": "TCP", "service": "Spotify Connect (DM NAX Streaming Units)", "scope": "Adapter 1 Control/Media NIC + Outbound WAN 443/80", "crossVlan": "main_to_control_nax", "notes": "Requires outbound HTTPS 443/80 and mDNS _spotify-connect._tcp"}
+      ],
+      "poe": [
+        {"model": "DM-NAX-8ZSA / 4ZSP / 16AIN / AMP-X300", "standard": "AC Mains (No PoE) — Dual RJ45", "watts": "AC", "notes": "Supports Traffic Isolation (Adapter 1 Control/Media + Adapter 2 AoIP)"},
+        {"model": "DM-NAX-XSP", "standard": "802.3at PoE+ Class 4 — Dual RJ45", "watts": "14W max (25.5W PSE)", "notes": "8K eARC/Atmos bridge; supports Traffic Isolation"},
+        {"model": "DM-NAX-4ZSA-50", "standard": "AC Mains (No PoE) — Single RJ45", "watts": "AC", "notes": "4+1 zone GaN amp; single NIC (no 802.1Q tagging)"},
+        {"model": "DM-NAX-AUD-IO", "standard": "802.3af PoE Class 0 — Single RJ45", "watts": "~5W typ / 12.95W max", "notes": "Compact 2-in/2-out analog NAX interface"},
+        {"model": "DM-NAX-BTIO-100-1G", "standard": "802.3af PoE — Single RJ45", "watts": "<12.95W", "notes": "1-gang wall-plate Bluetooth + 3.5mm NAX"}
+      ],
+      "multicastGroups": [
+        {"group": "224.0.1.129", "port": "UDP 319/320", "purpose": "PTPv2 IEEE 1588v2 clock sync (TTL=1, Domain 0, NAX default priority 254)"},
+        {"group": "224.2.127.254", "port": "UDP 9875", "purpose": "SAP AES67 stream discovery"},
+        {"group": "239.8.0.0 - 239.127.255.255", "port": "UDP 5004", "purpose": "Crestron DM NAX native AES67 multicast range"}
+      ],
+      "dscp": {
+        "dm_nax": {"ptp_event": 56, "ptp_general": 48, "audio_media": 46, "signaling": 34, "control": 0},
+        "dante": {"ptp_event": 56, "ptp_general": 56, "audio_media": 46, "control": 8},
+        "strict_aes67": {"ptp_event": 46, "ptp_general": 46, "audio_media": 34, "control": 0}
+      },
+      "notes": [
+        "DM NAX hardware does NOT support native 802.1Q VLAN tagging; use dual-NIC Traffic Isolation (Adapter 2) on DM-NAX-8ZSA / AMP-X300.",
+        "DM NVX requires 1 Gbps non-blocking per endpoint (VBR <=750 Mbps, CBR 200-950 Mbps), IGMPv2/v3 Snooping, single manual IGMP Querier, Fast Leave on access ports, L3/L4 LAG hashing.",
+        "Apply UniFi Pro AV QoS profile to BOTH endpoint ports AND inter-switch trunks. Never tag VLAN 30 on AP ports."
+      ]
+    },
+    "lutron": {
+      "displayName": "Lutron (HomeWorks QSX, RadioRA 3, Athena, Legacy QS/RA2)",
+      "recommendedVlan": 20,
+      "igmpSnooping": "off_recommended_on_pure_control_vlan",
+      "ipv6": "active_required_qsx_ra3_athena",
+      "ports": [
+        {"port": 8081, "proto": "TCP", "service": "LEAP (JSON-over-mTLS)", "scope": "HomeWorks QSX, RadioRA 3, Athena, Caseta", "crossVlan": "recommended", "notes": "Primary Crestron & Lutron App local API; 1-time physical button cert pairing"},
+        {"port": 8083, "proto": "TCP", "service": "LEAP Auxiliary / Commissioning (mTLS)", "scope": "QSX, RadioRA 3, Athena", "crossVlan": "recommended", "notes": "Lutron Designer, gateways, secure touchscreens"},
+        {"port": 8902, "proto": "TCP", "service": "Lutron Designer v25.4+ (mTLS)", "scope": "QSX, RadioRA 3, Athena", "crossVlan": "admin_only", "notes": "Replaces legacy port 51023"},
+        {"port": 23, "proto": "TCP", "service": "Legacy LIP (Telnet)", "scope": "HomeWorks QS, RadioRA 2, Caseta Pro ONLY", "crossVlan": "scoped_control_only", "notes": "NOT supported on QSX or RadioRA 3"},
+        {"port": 22, "proto": "TCP", "service": "SFTP / Maintenance", "scope": "Local Maintenance", "crossVlan": "admin_only", "notes": "System/database maintenance"},
+        {"port": 4548, "proto": "TCP", "service": "Local Inter-Device / Commissioning", "scope": "HomeWorks / RadioRA / Designer", "crossVlan": "admin_only", "notes": "Local processor/commissioning"},
+        {"port": 2647, "proto": "UDP", "service": "Lutron Inter-Processor Multicast", "scope": "Multicast 224.0.37.42", "crossVlan": "single_l2_only", "notes": "All processors & CCX gateways MUST share one L2 VLAN; unregistered multicast must flood"},
+        {"port": 5353, "proto": "UDP", "service": "mDNS (_lutron._tcp.local)", "scope": "Multicast 224.0.0.251", "crossVlan": "mdns_proxy", "notes": "Enable UniFi mDNS Proxy between Main (50) and Control (20)"},
+        {"port": 1900, "proto": "UDP", "service": "SSDP Discovery", "scope": "Multicast 239.255.255.250", "crossVlan": "local_only", "notes": "Residential discovery"},
+        {"port": 443, "proto": "TCP", "service": "Lutron Cloud HTTPS / Firmware", "scope": "Outbound WAN", "crossVlan": "outbound_wan", "notes": "device-login.lutron.com, updates.lutron.com, firmwareupdates.lutron.com"},
+        {"port": 8883, "proto": "TCP", "service": "Lutron Cloud MQTTS", "scope": "Outbound WAN", "crossVlan": "outbound_wan", "notes": "Real-time cloud telemetry & remote app"},
+        {"port": 7443, "proto": "TCP", "service": "Lutron Alternate Secure Cloud", "scope": "Outbound WAN", "crossVlan": "outbound_wan", "notes": "Listed in Residential Systems Networking Guide"}
+      ],
+      "multicastGroups": [
+        {"group": "224.0.37.42", "port": "UDP 2647", "purpose": "Lutron inter-processor sync, repeater/CCX gateway & Designer discovery (unregistered multicast)"}
+      ],
+      "poe": [
+        {"model": "RR-PROC3 (RadioRA 3)", "standard": "802.3af / 802.3at / 802.3bt PD", "watts": "PoE or RR-PROC3-KIT injector", "notes": "Connect to switch access port on Control VLAN"},
+        {"model": "HQP7-RF-2 / CCX Gateway", "standard": "802.3af / 802.3at / 802.3bt PD", "watts": "48V 100mA (~4.8W)", "notes": "NEVER plug CCX gateways into HQP7 aux Ethernet port"},
+        {"model": "Q-POE-PNL", "standard": "802.3at PSE (8-port unmanaged)", "watts": "Up to 30W/port", "notes": "Watch RSTP / loops on upstream managed switch"}
+      ],
+      "cloudFqdns": ["device-login.lutron.com", "updates.lutron.com", "firmwareupdates.lutron.com", "*.lutron.com"]
+    },
+    "dante-aes67": {
+      "displayName": "Audinate Dante & AES67",
+      "recommendedVlan": 30,
+      "igmpSnooping": "on_mandatory_with_single_querier",
+      "eee8023az": "disabled_mandatory",
+      "ports": [
+        {"port": 319, "proto": "UDP", "service": "PTP Event", "scope": "224.0.1.129", "crossVlan": "single_l2_only", "notes": "DSCP 56 (Dante) vs 46 (strict AES67)"},
+        {"port": 320, "proto": "UDP", "service": "PTP General", "scope": "224.0.1.129", "crossVlan": "single_l2_only", "notes": "DSCP 56 (Dante) vs 46 (strict AES67)"},
+        {"port": 5004, "proto": "UDP", "service": "AES67 RTP Audio", "scope": "239.69.0.0/16 (Dante AES67 default)", "crossVlan": "single_l2_only", "notes": "Avoid overlap with DM NAX 239.8.0.0-239.127.255.255"},
+        {"port": 9875, "proto": "UDP", "service": "SAP Discovery", "scope": "224.2.127.254", "crossVlan": "single_l2_only", "notes": "Cross-vendor AES67 stream advertisement"},
+        {"port": 5353, "proto": "UDP", "service": "mDNS (Native Dante)", "scope": "224.0.0.251", "crossVlan": "local_only", "notes": "Do not reflect AVoIP mDNS across VLANs"}
+      ],
+      "multicastGroups": [
+        {"group": "239.69.0.0/16", "port": "UDP 5004", "purpose": "Dante AES67 mode default multicast audio range"}
+      ]
+    },
+    "unifi": {
+      "displayName": "Ubiquiti UniFi Switching & Gateways",
+      "proAvMinNetworkVersion": "8.4.59",
+      "proAvRecommendedSwitchFw": "7.2.0",
+      "proAvSupportedPrefixes": ["EAV-", "ECS-", "USW-Enterprise", "USW-Pro-", "USW-Pro-Max-", "USW-Pro-HD-", "USW-Pro-XG-", "USW-Pro-Aggregation"],
+      "proAvUnsupportedModels": ["USW-Lite", "USW-Flex", "USW-Flex-Mini", "USW-Ultra", "USW-Aggregation", "USW-16-PoE", "USW-24", "USW-24-PoE", "USW-48", "USW-48-PoE"],
+      "hardwareCaveats": [
+        "UDM-Pro / UDM-SE / UDM-Pro-Max built-in 8-port switch shares a 1 Gbps CPU uplink, lacks LACP, and lacks full enterprise STP controls.",
+        "USW-Flex-Mini has NO STP/RSTP, NO LACP, NO custom multi-VLAN trunks, and NO 802.1X."
+      ]
+    }
+  }
+}

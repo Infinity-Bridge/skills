@@ -1,6 +1,6 @@
 # SIMPLAccess Live Operations (`?profile=simpl`)
 
-Endpoint: `https://infinity.homecontrol.cl/mcp?profile=simpl` (add `&readonly=1`, `&pid=<uuid>`, `&lock=1` as needed).
+Endpoint: `https://infinity.homecontrol.cl/mcp?profile=simpl` (`13` tools; add `&readonly=1` for `6` RO tools, `&pid=<uuid>`, `&lock=1` as needed).
 Auth: `Authorization: Bearer <ibk_...>` resolved in memory from `INFINITY_API_KEY` or `%USERPROFILE%\.infinitybridge\agent-api-key.dpapi` (PowerShell `ConvertTo-SecureString`). Never print or log keys.
 
 ## Tool Contracts & Pitfalls
@@ -22,7 +22,10 @@ Auth: `Authorization: Bearer <ibk_...>` resolved in memory from `INFINITY_API_KE
 6. **`ib_simpl_write(action="debugger_set_signal")`**: `web-debugger` rejects raw `SetSignal` with `1008`. Must use `mode=desktop-signal-v1` with `projectId` + `deviceId` UUIDs and exact 5-key frame `{ type: "set_signal", requestId, signal, kind, value }`, waiting for `signal_written` then `stop` -> `stopped`.
 7. **`ib_diagnostics(action="console")`**: REST `/console` is `home-driver`-only (`409 processor_runtime_action_unavailable` on SIMPLAccess). Cloud MCP routes `SIMPLAccess` `ib_diagnostics(action="console")` via SSH even when `connectionEpoch` is passed (and falls back on `409 processor_runtime_action_unavailable` or `CTP authentication failed`). Bare `PROGLOAD` is excluded from the `56` safe read-only console commands — use `ib_console_write` or `program_upload(confirmLoad=true)`.
 8. **`ib_simpl_write(action="program_upload")`**: uploads `.lpz`/`.cpz` to `/programXX/` via SFTP FileOps (`<= 16 MiB`). When `confirmLoad: true` runs `PROGLOAD -P:<slot>` over SSH (or invoke `ib_console_write(action="progload", slot=<slot>, confirm=true)`), wait for a **new** `runtimeInstanceId`, **re-upload the `.zig` sidecar** (loading wipes sidecars), and verify `PROGCOMMENTS:<slot>` (`DeviceDB`, `Friendly Name`, compile timestamp) and `IPT -P:<slot>`. Never auto-retry after a mid-load disconnect.
-9. **`ib_console_write`**: operational console tool (`action: console | reboot | progreset | progload`; `confirm: true` required for `reboot`/`progreset`/`progload`) enabled when `projects.ai_read_only = false`. Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied.
+9. **`ib_console_write`**: operational console tool (`action: console | reboot | progreset | progload`; `confirm: true` required for `reboot`/`progreset`/`progload`) enabled when `projects.ai_read_only = false`. Factory wipes (`RESTORE`, `INITIALIZE`, `FORMAT`, `BETACLEANUP`, `DEL`, password/SSL commands) are permanently hard-denied. Subordinate SSH/SFTP targets on `ib_diagnostics`, `ib_console_write`, `ib_files_read`, and `ib_files_write` support `targetId` + `credentialMode: "primary" | "org-chdevice" | "saved"` (+ `credentialId` UUID server-side, zero plaintext secrets).
+10. **`ib_remote_read` / `ib_remote_write` (MCP v1.3.0, unified across `SIMPLAccess` & Home)**:
+    - `ib_remote_read`: `discover_crestron` (`POST /sftp/discover` — Ethernet Crestron, Cresnet, IP Table), `targets` (`GET /targets`; also Resource `infinitybridge://processor/{pid}/targets`), `http_get` (`GET|HEAD` via `/targets/{targetId}/request`, optional `tlsPinSha256` TOFU pin; `409 tls_cert_untrusted` returns observed SHA-256 fingerprint), and `tcp_probe` (connect latency + optional passive banner). Works when `ai_read_only = true`.
+    - `ib_remote_write` (`ai_read_only = false`): `targets_put` (`PUT /targets`, RFC1918 literal IPs only, `expectedRevision`, `dryRun`), `http_request` (`POST|PUT|PATCH|DELETE` with optional `tlsPinSha256`, `dryRun`), and `tcp_exchange` (`protocol="tcp"`, payload `<= 16 KiB`, response `<= 64 KiB`, `dryRun`).
 
 ## Safety Reminders
 - Check `IPT -P:1..10` across all slots before changing Ethernet device IP-IDs.

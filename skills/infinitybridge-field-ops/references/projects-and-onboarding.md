@@ -31,7 +31,7 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
 | `program_backups`, `project_storage` | Project-level program backup archive list and storage usage |
 | `project_health_sweep` | **Bounded multi-processor sweep** (`maxProcessors`) across a project |
 
-> For cache-friendly read-only lookups (0 Postgres polling, respects `?lock=1`), clients can also read MCP Resources `infinitybridge://fleet/processors`, `infinitybridge://processor/{pid}/summary`, `infinitybridge://processor/{pid}/config-export`, and `infinitybridge://project/{projectId}/inventory`, or invoke guided prompts `audit_processor_health`, `diagnose_network_and_ipt`, and `audit_project_inventory_and_alarms`.
+> For cache-friendly read-only lookups (0 Postgres polling, respects `?lock=1`), clients can also read MCP Resources `infinitybridge://fleet/processors`, `infinitybridge://processor/{pid}/summary`, `infinitybridge://processor/{pid}/config-export`, `infinitybridge://processor/{pid}/targets`, and `infinitybridge://project/{projectId}/inventory` (plus `infinitybridge://cws/catalog`), or invoke guided prompts `audit_processor_health`, `diagnose_network_and_ipt`, and `audit_project_inventory_and_alarms`.
 
 ## Processor Discovery & Target Selection
 
@@ -43,6 +43,20 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
 - **Local LAN discovery & diagnostics**: call `ib_proxy_read(action="lan_discover")`, `ib_proxy_read(action="lan_probe", ip=...)`, or `ib_proxy_read(action="lan_diagnostics", ...)` (Proxy Agent op `lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`: probes whitelisted LAN ports `[22, 443, 4490, 49000]` with latency + TLS cert SHA-256 fingerprint on `:443`/`:4490`, plus read-only staged `.pkg` metadata). Routes through the user's connected InfinityBridge Proxy GPUI over `/api/ws/proxy-agent`.
 - Always confirm target identity (project name, processor name, MAC, model, IP) before switching write targets with `ib_session_target(action="set", pid=...)` (note: if the connection uses `?lock=1&pid=<id>`, switching targets returns `403 target_locked`).
 - When present in Cloud API responses, `ib_fleet_read(scope="processor")` / `ib_fleet_read(scope="project")` surface non-secret `ibAdminStatus` (with sensitive keys stripped) and boolean `provisioningDefaultsConfigured`. If absent from the API payload, MCP omits those keys rather than synthesizing defaults.
+
+## Remote LAN Discovery, Subordinate Targets & Relay (`ib_remote_read` / `ib_remote_write`, MCP v1.3.0)
+
+Both Crestron Home (`home-driver`) and `SIMPLAccess` processors support unified remote LAN discovery and subordinate target relay through Cloud without needing a local Proxy GPUI:
+
+| Tool & Action | Backend Endpoint | Purpose & Guardrails |
+|---|---|---|
+| `ib_remote_read` `discover_crestron` | `POST /api/processors/{pid}/sftp/discover` | Read-only discovery of Ethernet Crestron devices, Cresnet devices, and IP Table entries (`includeEthernet?`, `includeCresnet?`, `includeIpTable?`, `timeoutMs?` `1..15000`; auto-attaches `x-processor-connection-epoch`). Works on both Home & `SIMPLAccess`. |
+| `ib_remote_read` `targets` | `GET /api/processors/{pid}/targets` | Lists registered subordinate LAN targets, current `revision`, `delivery`, and `capabilities` (also readable via MCP Resource `infinitybridge://processor/{pid}/targets`). |
+| `ib_remote_read` `http_get` | `POST /api/processors/{pid}/targets/{targetId}/request` (`GET\|HEAD`) | Read-only HTTP/HTTPS fetch through the processor (`path`, `headers?`, `protocol?`, `tlsPinSha256?`, `responseEncoding: utf8\|base64`). Keeps `rejectUnauthorized: true` by default; untrusted/self-signed certs fail closed with `409 tls_cert_untrusted` returning observed `{ fingerprintSha256, subject, issuer, validTo }` (zero HTTP bytes sent). Re-run with exact 64-hex `tlsPinSha256` for TOFU pinning (`409 tls_pin_mismatch` on mismatch). |
+| `ib_remote_read` `tcp_probe` | `POST /api/processors/{pid}/targets/{targetId}/tcp` (`action: "probe"`) | Read-only TCP reachability + `latencyMs` + optional passive banner (`readBanner?`, `bannerTimeoutMs?` `100..1500`, `timeoutMs?` `500..10000`) across target protocols `tcp \| http \| https \| ssh \| sftp`. |
+| `ib_remote_write` `targets_put` | `PUT /api/processors/{pid}/targets` | Requires `ai_read_only = false`. Updates subordinate LAN targets (**RFC1918 literal IPs only**), using `expectedRevision` (auto-fetched if omitted) and optional `dryRun: true`. |
+| `ib_remote_write` `http_request` | `POST /api/processors/{pid}/targets/{targetId}/request` (`POST\|PUT\|PATCH\|DELETE`) | Requires `ai_read_only = false`. Mutating HTTP/HTTPS request with optional `tlsPinSha256` TOFU pin and `dryRun: true`. |
+| `ib_remote_write` `tcp_exchange` | `POST /api/processors/{pid}/targets/{targetId}/tcp` (`action: "exchange"`) | Requires `ai_read_only = false` and `protocol === "tcp"`. Sends bounded `payloadText` / `payloadBase64` (`<= 16 KiB`) and reads bounded response (`maxResponseBytes` `1..65536`, `<= 64 KiB`, `timeoutMs` `500..10000`, `dryRun?`). |
 
 ## Health & Onboarding Verification
 
@@ -60,6 +74,6 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
 ## Org Provisioning Defaults & Project Overrides
 
 - Organizations can configure default Crestron Home OOBE settings (dealer/support metadata, `chdevice` common device password, `clientdevice` UI password, optional `advanceduser` password, 6-digit `globalPincode`, `timezoneId`, `latitude`/`longitude`, and `myCrestronCollectionEnabled`).
-- Individual projects may define optional nullable **project overrides**; non-null project values take precedence over org defaults when resolving effective settings or authenticating managed/child devices via server-side `credentialMode="org-chdevice"`.
+- Individual projects may define optional nullable **project overrides**; non-null project values take precedence over org defaults when resolving effective settings or authenticating subordinate SSH/SFTP targets across both Crestron Home and `SIMPLAccess` via server-side `credentialMode` (`"primary" | "org-chdevice" | "saved"`, plus `credentialId` UUID when `"saved"`).
 - Applied account credentials (`chdevice`, `clientdevice`, `advanceduser`) are stored in Cloud's encrypted vault alongside `IBAdmin` without replacing `IBAdmin` as the processor's primary credential.
 - MCP/AI clients can never call `/reveal` on org defaults or project overrides; human `owner`/`admin`/`member` sessions use audited `Cache-Control: no-store` reveal in Cloud UI or Proxy GPUI.

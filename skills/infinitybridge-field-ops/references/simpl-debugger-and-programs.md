@@ -102,6 +102,10 @@ Server → Client JSON frames:
   - `programs_proof`: inspect loaded program proof / slot verification metadata.
   - `program_backups` / `project_storage`: list project program backup archives and storage usage directly from `ib_simpl_read`.
   - Guided workflow prompt: `triage_simpl_slot` (`pid?`, `slot?`, `symptom?`) and `diagnose_network_and_ipt` (`pid?`, `slot?`).
+- **`ib_remote_read` / `ib_remote_write` & subordinate SSH/SFTP (MCP v1.3.0, unified across `SIMPLAccess` & Home):**
+  - `ib_remote_read` (`action: discover_crestron | targets | http_get | tcp_probe`) runs read-only Ethernet/Cresnet/IP Table discovery (`POST /sftp/discover`), inspects registered subordinate LAN targets (`GET /targets` or Resource `infinitybridge://processor/{pid}/targets`), performs TOFU TLS-pinned `GET`/`HEAD` requests (`tlsPinSha256`, `409 tls_cert_untrusted` returns observed SHA-256 fingerprint), and probes TCP reachability/banners.
+  - `ib_remote_write` (`action: targets_put | http_request | tcp_exchange`, requires `ai_read_only = false`) updates RFC1918 literal-IP subordinate targets (`expectedRevision`, `dryRun`), sends mutating HTTP/HTTPS requests (`POST|PUT|PATCH|DELETE`), and runs bounded TCP exchanges (`protocol="tcp"`, payload `<= 16 KiB`, response `<= 64 KiB`, `dryRun`).
+  - Subordinate SSH/SFTP calls on `ib_diagnostics`, `ib_console_write`, `ib_files_read`, and `ib_files_write` support `targetId` + `credentialMode: "primary" | "org-chdevice" | "saved"` (+ `credentialId` UUID server-side, zero plaintext secrets).
 - **`ib_simpl_write(action="program_upload")`**: uploads a compiled `.lpz`/`.cpz` into `/program01`..`/program10/` via `ib_files_write` SFTP upload. Setting `confirmLoad: true` automatically executes `PROGLOAD -P:<slot>` over the authenticated SSH terminal WebSocket when `projects.ai_read_only = false` and returns `progloadStatus: "executed" | "failed"` + `progloadOutput`. You can also invoke `ib_console_write(action="progload"|"progreset", slot=..., confirm=true)` directly.
 - **Safety rules:**
   - Always verify slot (`1..10`) and confirm existing program backup before overwriting or loading.

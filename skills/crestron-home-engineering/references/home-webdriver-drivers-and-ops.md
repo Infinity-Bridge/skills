@@ -17,7 +17,7 @@ Use `ib_webdriver_read` and `ib_webdriver_mutate` for InfinityBridge-managed int
   - On HTTP `409`, re-read the resource, take the new revision, and retry — never force-overwrite.
   - Supports binary payloads via `bodyBase64` + `contentType` (e.g. `.ir` uploads).
   - Never request `/reveal` endpoints (including `/api/organizations/provisioning-defaults/reveal` — permanently hard-denied for AI/MCP with `403`).
-  - For managed/child device SFTP or SSH sessions, pass optional `targetId` + `credentialMode: "org-chdevice"` so Cloud resolves the org `chdevice` vault credential server-side without ever exposing plaintext passwords (keeping `IBAdmin` as primary on the processor).
+  - For subordinate SSH/SFTP targets (`ib_files_read`, `ib_files_write`, `ib_diagnostics`, `ib_console_write`), pass optional `targetId` + `credentialMode: "primary" | "org-chdevice" | "saved"` (plus `credentialId` UUID when `"saved"`) so Cloud resolves vaulted credentials server-side without ever exposing plaintext passwords (keeping `IBAdmin` as primary on the processor).
 
 ### 1.1 Create, Read, Update & Trigger Logic Blocks (`:4490`)
 

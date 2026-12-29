@@ -10,15 +10,15 @@ description: "Crestron Home OS 4.12+ CWS v2 DTOs, JSON recipes (rooms, devices, 
 
 > **Standalone reference:** CWS v2 DTOs, confirmation rules, and WebDriver `:4490` architecture guides can be used as standalone engineering references without InfinityBridge. Live remote processor operations require InfinityBridge Cloud MCP (`?profile=home`).
 
-Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use companion skill `infinitybridge-field-ops`; for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering`; for Crestron Construct / CH5 interfaces (`.ch5z`, `.cse2j`/`.chd` contracts, `Csig.*` reserved joins, offline overlay) use `crestron-construct-engineering` (all distributed in `Infinity-Bridge/skills`).
+Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing, and automation through the InfinityBridge Cloud MCP (`https://infinity.homecontrol.cl/mcp?profile=home`). For general fleet/project operations use companion skill `infinitybridge-field-ops`; for SIMPL Windows (`.smw`, `.usp`/`.ush`, `.clz`, `.umc`/`.cmc`) use `crestron-simpl-engineering`; for Crestron Construct / CH5 interfaces (`.ch5z`, `.cse2j`/`.chd` contracts, `Csig.*` reserved joins, offline overlay) use `crestron-construct-engineering`; for Ubiquiti UniFi Ethernet/WiFi infrastructure (VLANs, Zone-Based Firewall ports `50001`/`41796`/`49000`/`443`, Crestron DM NAX/NVX AVoIP, and Lutron QSX/RA3 LEAP `8081` & `224.0.37.42` multicast) use `networking` (all distributed in `Infinity-Bridge/skills`).
 
 ## Endpoint & Scoping
 
 | URL | Tools | Effect |
 |---|---|---|
-| `/mcp?profile=home` | `15` | Crestron Home surface (excludes `ib_simpl_read`/`ib_simpl_write`) |
-| `/mcp?profile=home&readonly=1` | `6` | Read-only Home tools (`ib_fleet_read`, `ib_proxy_read`, `ib_diagnostics`, `ib_webdriver_read`, `ib_cws_read`, `ib_files_read`) |
-| `/mcp?profile=home&pid=<uuid>&lock=1` | `15` | Locks connection to one processor (`403 target_locked` on cross-`pid` calls) |
+| `/mcp?profile=home` | `17` | Crestron Home surface (excludes `ib_simpl_read`/`ib_simpl_write`) |
+| `/mcp?profile=home&readonly=1` | `7` | Read-only Home tools (`ib_fleet_read`, `ib_proxy_read`, `ib_diagnostics`, `ib_webdriver_read`, `ib_cws_read`, `ib_files_read`, `ib_remote_read`) |
+| `/mcp?profile=home&pid=<uuid>&lock=1` | `17` | Locks connection to one processor (`403 target_locked` on cross-`pid` calls) |
 
 `pid` precedence: explicit `pid` arg -> URL `?pid=` -> `ib_session_target` -> `400 target_required`.
 
@@ -27,13 +27,14 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 1. **Credentials from env/DPAPI only**: resolve `ibk_` API keys from `INFINITY_API_KEY` or `%USERPROFILE%\.infinitybridge\agent-api-key.dpapi`. Never print, log, or commit keys, passwords, or `Crestron-RestAPI-AuthKey` values.
 2. **Project AI write lock with 24h sliding auto-relock (`ib_projects_write(action="set_ai_read_only")`)** (AI clients only; human Cloud UI unaffected):
    - Effective read-only: `ai_read_only || ai_writable_until IS NULL || ai_writable_until <= NOW()`.
-   - When read-only: all reads (`ib_cws_read`, `ib_webdriver_read`, `ib_files_read`, safe console) work; mutations fail with `403 project_ai_read_only`.
+   - When read-only: all reads (`ib_cws_read`, `ib_webdriver_read`, `ib_files_read`, `ib_remote_read`, safe console) work; mutations (including `ib_remote_write`) fail with `403 project_ai_read_only`.
    - Unlocking (`aiReadOnly: false`) requires `owner`/`admin` + exact `confirmProjectName` + optional `durationHours` (`1..24`, default `24`). Successful MCP writes slide the window forward by 24h automatically.
 3. **Direct Cloud transport default**: `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `ConfigureProRelay` (`/api/tunnel/configure`) with **zero Proxy GPUI required**. Pass `route="proxy_lan"` + `lanIp` only for LAN-only targets not reachable via Cloud relay.
 4. **Denylist policy & confirmations**: standard CWS v2 edits (~700 `cp.*` commands) run directly when writable. `body` must be a JSON object and `command` must match `body.CommandName` (case-insensitive). **17 high-impact commands** require explicit `confirm: true` + exact `confirmCommand`. **4 categories** are permanently hard-denied. `degradeToConfigurePro` defaults to `false`. See [references/cws-policy-and-confirmations.md](references/cws-policy-and-confirmations.md).
 5. **No auto-retry on HTTP `202` (`retrySafe: false`)**: driver deploys and async ops return `202`; poll status instead of retrying.
 6. **Strict optimistic concurrency on WebDriver `:4490`**: `ib_webdriver_mutate` always sends `X-IB-Strict-Revision: 1` and injects `expectedRevision` into plain-object bodies. On `409`, re-read and retry with the fresh revision.
-7. **Protected SFTP paths**: `ib_files_read`/`ib_files_write` hard-deny `Data/ThirdParty/InfinityBridge`, `InfinityBridgeIpc`, and `.gateway-*`.
+7. **Protected SFTP paths & subordinate credentials**: `ib_files_read`/`ib_files_write` hard-deny `Data/ThirdParty/InfinityBridge`, `InfinityBridgeIpc`, and `.gateway-*`. Subordinate SSH/SFTP targets (`ib_diagnostics`, `ib_console_write`, `ib_files_read`, `ib_files_write`) support `targetId` + `credentialMode: "primary" | "org-chdevice" | "saved"` (+ `credentialId` UUID server-side, zero plaintext secrets).
+8. **Subordinate LAN remote relay (`ib_remote_read` / `ib_remote_write`)**: `discover_crestron` (Ethernet/Cresnet/IP Table), `targets` / `targets_put` (RFC1918 literal IPs only, `expectedRevision`, `dryRun`; also MCP Resource `infinitybridge://processor/{pid}/targets`), `http_get` / `http_request` (TOFU `tlsPinSha256`; `409 tls_cert_untrusted` returns observed SHA-256 fingerprint with zero HTTP bytes sent), and bounded `tcp_probe` / `tcp_exchange` (`<= 16 KiB` payload, `<= 64 KiB` response).
 
 ## End-to-End Crestron Home Workflow
 
