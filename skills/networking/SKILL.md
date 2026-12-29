@@ -1,9 +1,9 @@
 ---
 name: networking
-version: 1.1.0
+version: 1.2.0
 license: MIT
 compatibility: "100% standalone (cross-platform Markdown references + Python 3.10+ stdlib CLI tools for Ubiquiti UniFi Network 8.x/9.x/10.x Local Integration API, Site Manager Cloud API, and Local Controller REST API)."
-description: "Configure, audit, and troubleshoot Ubiquiti UniFi networks (UDM/UCG/UXG, USW Pro/Pro Max/Enterprise/HD, U6/U7 APs) for AV & home/building automation — VLANs, switch port profiles and per-port VLAN/PoE assignments, DHCP fixed-IP reservations, Zone-Based Firewall, WiFi RF/roaming, Crestron (4-Series, Crestron Home, Control Subnet, DM NAX, DM NVX), Lutron (HomeWorks QSX, RadioRA 3, Athena, LEAP/LIP, multicast), DoorBird (video intercoms, A1101/A1081, SIP/Rava, DHCP-only), AES67/Dante Pro AV QoS, and L1-L7 diagnostics."
+description: "Configure, audit, and troubleshoot Ubiquiti UniFi networks (UDM/UCG/UXG, USW Pro/Pro Max/Enterprise/HD, U6/U7 APs) for AV & home/building automation — VLANs, switch port profiles and per-port VLAN/PoE assignments, DHCP fixed-IP reservations, Zone-Based Firewall, WiFi RF/roaming, Crestron (4-Series, Crestron Home, Control Subnet, DM NAX, DM NVX), Lutron (HomeWorks QSX, RadioRA 3, Athena, LEAP/LIP, multicast), DoorBird (video intercoms, A1101/A1081, DHCP-only), SIP/VoIP IP phones (Yealink/Grandstream/PBX/Rava/LLDP-MED/SIP ALG), AES67/Dante Pro AV QoS, and L1-L7 diagnostics."
 ---
 
 # AV & Automation Networking Engineering (Ubiquiti UniFi + Crestron + Lutron)
@@ -124,6 +124,7 @@ To add Ethernet/networking specs for new devices (e.g., Q-SYS, Sonos, Biamp, Shu
 - [references/crestron-nax-nvx-avoip.md](references/crestron-nax-nvx-avoip.md) — DM NVX (IGMPv2/Querier/Fast Leave/bitrates/LAG), DSCP conflict resolution (`56`/`48`/`46`/`34`), and UniFi Pro AV Switch Profiles & supported models.
 - [references/lutron-networking.md](references/lutron-networking.md) — HomeWorks QSX, RadioRA 3, Athena & legacy LIP ports, LEAP mTLS, `224.0.37.42` UDP `2647` multicast, PoE/daisy-chain rules, Crestron ↔ Lutron integration, and UniFi IGMP/mDNS/ZBF fixes.
 - [references/doorbird-networking.md](references/doorbird-networking.md) — DoorBird IP door stations (`D11xx`/`D21xx`/`D1812`), indoor stations (`A1101`), keypads (`A1121`), I/O controllers (`A1081`): DHCP-only fixed-IP reservations, OUI `1c:ca:e3` discovery, Crestron Home `DoorBirdCH` (`TCP 80` + `9783+` callbacks + ONVIF/RTSP `554` + SIP/Rava `5060`), outdoor port MAC allowlist vs `VLAN 40` ZBF isolation, and SIP ALG troubleshooting.
+- [references/sip-voip-networking.md](references/sip-voip-networking.md) — SIP & VoIP IP phones (Yealink, Grandstream, Poly, Cisco, UniFi Talk, FreePBX/Asterisk, 3CX/SBC, Crestron Rava): P2P vs Local PBX Ring Groups vs Cloud PBX, SIP `5060/5061` + RTP `10000–20000`, `G.711`/`H.264`/`RFC 2833` DTMF, DSCP `EF 46`/`CS3 24`, UniFi SIP Conntrack/ALG OFF, LLDP-MED Voice VLAN, Smart Queues, and `tcpdump` SIP/RTP troubleshooting.
 - [references/troubleshooting-playbook.md](references/troubleshooting-playbook.md) — L1–L7 triage map, 6 AV/automation field runbooks, and copy-paste UniFi SSH diagnostic commands.
 - [data/equipment-protocols.json](data/equipment-protocols.json) — Extensible machine-readable catalog of Crestron, Lutron, DM NAX, DM NVX, Dante, AES67, and UniFi ports, multicast groups, DSCP mappings, and PoE classes.
 - [scripts/unifi_tool.py](scripts/unifi_tool.py) — Stdlib Python CLI for UniFi Integration API v1 & Local Controller REST API (read inventory/ports/LLDP/clients/firewall, export snapshots, dry-run/apply VLANs, port VLAN/PoE overrides, PoE power-cycle).

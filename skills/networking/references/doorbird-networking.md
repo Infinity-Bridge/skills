@@ -84,9 +84,9 @@ Use when strict IT/security policy forbids placing outdoor drops on `VLAN 20`. C
 2. **Doorbell Button Doesn't Trigger Crestron Home / NAX Chime:**
    - Verify **DoorBird → Crestron Home `TCP 9783`** (or assigned unique port) is allowed in ZBF and does not collide with another DoorBird driver instance.
    - Note: In Crestron Home (`DoorBirdCH` v1.0.8), triggering native Touch Screen / **DM NAX** doorbell chimes from an extension driver event uses a Crestron processor Relay Output wired to a Digital Input configured as a Crestron Home Doorbell device.
-3. **One-Way Audio / Dropped SIP Calls on TSW Panels:**
-   - Ensure **SIP ALG / SIP conntrack** is disabled on any upstream ISP router or legacy UniFi USG.
-   - Confirm bidirectional **UDP/TCP `5060`** + RTP UDP ports are open between DoorBird and every `TSW` panel, and verify no other device (like the DoorBird mobile app) already holds the **single concurrent SIP call slot**.
+3. **One-Way Audio / Dropped SIP Calls on TSW Panels or IP Phones:**
+   - Ensure **SIP ALG / SIP conntrack** is disabled in UniFi (*Settings → Security → Connection Tracking → SIP = OFF*) AND on any upstream ISP router.
+   - Confirm bidirectional **UDP/TCP `5060`** + RTP UDP ports (`10000–20000`) are open, and verify no other device already holds DoorBird's **single concurrent P2P SIP call slot** (use a local PBX Ring Group for simultaneous ringing across desk IP phones + TSWs — see [sip-voip-networking.md](sip-voip-networking.md)).
 4. **DoorBird Goes "OFFLINE" After Power Outage:**
    - Almost always a DHCP lease IP change because no UniFi Fixed IP reservation was set, or ControlWorks 30-minute trial expired without outbound WAN access during license activation (`[CWCOMMAND RETRYAUTH]` in Toolbox Text Console).
 5. **Port Isolation = OFF:** Keep Switch **Port Isolation = OFF** on ports serving DoorBird, `A1101`, `A1081`, and Crestron gear.

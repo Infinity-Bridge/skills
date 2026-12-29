@@ -44,19 +44,34 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
 - Always confirm target identity (project name, processor name, MAC, model, IP) before switching write targets with `ib_session_target(action="set", pid=...)` (note: if the connection uses `?lock=1&pid=<id>`, switching targets returns `403 target_locked`).
 - When present in Cloud API responses, `ib_fleet_read(scope="processor")` / `ib_fleet_read(scope="project")` surface non-secret `ibAdminStatus` (with sensitive keys stripped) and boolean `provisioningDefaultsConfigured`. If absent from the API payload, MCP omits those keys rather than synthesizing defaults.
 
-## Remote LAN Discovery, Subordinate Targets & Relay (`ib_remote_read` / `ib_remote_write`, MCP v1.3.0)
+## Remote LAN Discovery, Subordinate Targets & Relay (`ib_remote_read` / `ib_remote_write`, MCP v1.3.0 / v1.4.0)
 
-Both Crestron Home (`home-driver`) and `SIMPLAccess` processors support unified remote LAN discovery and subordinate target relay through Cloud without needing a local Proxy GPUI:
+Both Crestron Home (`home-driver`) and `SIMPLAccess` processors support unified remote LAN discovery, bounded IP-range scanning, and subordinate target relay through Cloud without needing a local Proxy GPUI:
 
 | Tool & Action | Backend Endpoint | Purpose & Guardrails |
 |---|---|---|
 | `ib_remote_read` `discover_crestron` | `POST /api/processors/{pid}/sftp/discover` | Read-only discovery of Ethernet Crestron devices, Cresnet devices, and IP Table entries (`includeEthernet?`, `includeCresnet?`, `includeIpTable?`, `timeoutMs?` `1..15000`; auto-attaches `x-processor-connection-epoch`). Works on both Home & `SIMPLAccess`. |
+| `ib_remote_read` `ip_scan` | `POST /api/processors/{pid}/network/ip-scan` | Read-only RFC1918 IPv4 CIDR/range TCP port scanner (works even on `ai_read_only = true` projects; requires processor capability `"ipScan"` — returns `501 ip_scan_unsupported` otherwise). Mutually exclusive `cidr` (e.g. `172.16.105.0/24`) OR `{ startIp, endIp }`, max `254` hosts (`/24`), `1..8` ports (default `[22, 80, 443, 4490, 41794, 41795]`), `perProbeTimeoutMs` `250..3000` (default `800`), `totalTimeoutMs` `2000..30000` (default `20000`). |
 | `ib_remote_read` `targets` | `GET /api/processors/{pid}/targets` | Lists registered subordinate LAN targets, current `revision`, `delivery`, and `capabilities` (also readable via MCP Resource `infinitybridge://processor/{pid}/targets`). |
 | `ib_remote_read` `http_get` | `POST /api/processors/{pid}/targets/{targetId}/request` (`GET\|HEAD`) | Read-only HTTP/HTTPS fetch through the processor (`path`, `headers?`, `protocol?`, `tlsPinSha256?`, `responseEncoding: utf8\|base64`). Keeps `rejectUnauthorized: true` by default; untrusted/self-signed certs fail closed with `409 tls_cert_untrusted` returning observed `{ fingerprintSha256, subject, issuer, validTo }` (zero HTTP bytes sent). Re-run with exact 64-hex `tlsPinSha256` for TOFU pinning (`409 tls_pin_mismatch` on mismatch). |
 | `ib_remote_read` `tcp_probe` | `POST /api/processors/{pid}/targets/{targetId}/tcp` (`action: "probe"`) | Read-only TCP reachability + `latencyMs` + optional passive banner (`readBanner?`, `bannerTimeoutMs?` `100..1500`, `timeoutMs?` `500..10000`) across target protocols `tcp \| http \| https \| ssh \| sftp`. |
 | `ib_remote_write` `targets_put` | `PUT /api/processors/{pid}/targets` | Requires `ai_read_only = false`. Updates subordinate LAN targets (**RFC1918 literal IPs only**), using `expectedRevision` (auto-fetched if omitted) and optional `dryRun: true`. |
 | `ib_remote_write` `http_request` | `POST /api/processors/{pid}/targets/{targetId}/request` (`POST\|PUT\|PATCH\|DELETE`) | Requires `ai_read_only = false`. Mutating HTTP/HTTPS request with optional `tlsPinSha256` TOFU pin and `dryRun: true`. |
 | `ib_remote_write` `tcp_exchange` | `POST /api/processors/{pid}/targets/{targetId}/tcp` (`action: "exchange"`) | Requires `ai_read_only = false` and `protocol === "tcp"`. Sends bounded `payloadText` / `payloadBase64` (`<= 16 KiB`) and reads bounded response (`maxResponseBytes` `1..65536`, `<= 64 KiB`, `timeoutMs` `500..10000`, `dryRun?`). |
+
+### Remote IP-Range Scanner (`ip_scan`) Limits, Errors & Workflow Chaining
+
+- **Hard RFC1918 & resource limits (`@infinitybridge/contracts` `4.6.0`):**
+  - Strictly literal dotted-decimal IPv4 inside RFC1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). Hard-rejects hostnames, leading zeros, IPv6, loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), multicast (`224.0.0.0/4`), `0.0.0.0/8`, public IPs, `startIp > endIp`, and network/broadcast-only ranges (`/31` or single-host `.0`/`.255`).
+  - Max **`254` hosts** (`/24`), **`1..8` deduplicated ports** (`1..65535`, default `[22, 80, 443, 4490, 41794, 41795]`), `perProbeTimeoutMs: 250..3000` (default `800`), `totalTimeoutMs: 2000..30000` (default `20000`).
+  - **1 concurrent scan per processor** (Cloud Valkey distributed lock + processor exclusive guard -> `409 ip_scan_in_progress` / `gateway_scan_already_running`).
+  - **Platform concurrency:** `4` workers on 3-Series (`CF 3.5`) and `8` workers on 4-Series (`.NET 4.7.2`), reported in `platformConcurrency`.
+  - **Result frame cap:** `48 KiB` (`49152` bytes); sets `truncated: true` if `totalTimeoutMs` expires or the payload cap is reached. Client abort/timeout sends `ip-scan-cancel` and closes the discovery channel cleanly.
+- **Error codes:** `400` RFC1918/range/port/timeout validation rejection codes (validated client-side before dispatch as well), `409 ip_scan_in_progress` (scan already running on `pid`), `501 ip_scan_unsupported` (processor driver/firmware lacks `"ipScan"` capability).
+- **Recommended end-to-end chaining:**
+  1. Discover active LAN hosts and open ports with `ib_remote_read(action="ip_scan", cidr="172.16.105.0/24")` (and/or Crestron Ethernet/Cresnet/IP Table via `action="discover_crestron"`).
+  2. Register selected RFC1918 hosts as subordinate targets with `ib_remote_write(action="targets_put", dryRun=true)` then live `targets_put` (`expectedRevision`).
+  3. Inspect or operate registered targets via `ib_remote_read(action="http_get" | "tcp_probe")`, `ib_remote_write(action="http_request" | "tcp_exchange")`, or subordinate SSH/SFTP (`ib_diagnostics`, `ib_console_write`, `ib_files_read`, `ib_files_write` with `targetId` + `credentialMode`).
 
 ## Health & Onboarding Verification
 

@@ -136,6 +136,24 @@
         "DoorBird Connect / Crestron Rava Group Calling (up to 8 TSWs) is supported on D11xx and D1812 (requires same L2 VLAN); other models use manual P2P SIP."
       ]
     },
+    "sip-voip": {
+      "displayName": "SIP & VoIP IP Phones (Yealink, Grandstream, Poly, Cisco, UniFi Talk, FreePBX, 3CX, Crestron Rava)",
+      "recommendedVlan": "1 (minimal residential/small office) or dedicated Voice VLAN via LLDP-MED (commercial PC daisy-chain)",
+      "dscp": {"rtp_media": 46, "sip_signaling": 24},
+      "ports": [
+        {"port": 5060, "proto": "UDP/TCP", "service": "SIP Signaling", "scope": "Phones / DoorBird / Crestron Rava <-> PBX", "crossVlan": "bidirectional", "notes": "DSCP CS3 (24); disable UniFi SIP Conntrack/ALG & ISP router SIP ALG"},
+        {"port": 5061, "proto": "TCP", "service": "SIPS (SIP over TLS)", "scope": "Encrypted SIP / Cloud Trunks", "crossVlan": "outbound_or_bidirectional", "notes": "DSCP CS3 (24); avoids broken ISP SIP ALGs"},
+        {"port": 5090, "proto": "TCP/UDP", "service": "3CX Tunnel / SBC", "scope": "LAN 3CX SBC -> Cloud 3CX", "crossVlan": "outbound_wan", "notes": "Single tunnel avoids manual NAT/RTP port forwarding"},
+        {"port": 3478, "proto": "UDP", "service": "STUN / TURN", "scope": "NAT Traversal", "crossVlan": "outbound_wan", "notes": "Public IP discovery when no SBC is used"}
+      ],
+      "rtpRanges": ["UDP 10000-20000 (Asterisk/FreePBX/general)", "UDP 9000-10999 (3CX)", "UDP 16384-32767 (Cisco/Poly)"],
+      "codecs": {"audio": ["G.711 PCMU (ulaw)", "G.711 PCMA (alaw)", "G.722 (desk-to-desk)"], "video": ["H.264 Baseline"], "dtmf": "RFC 2833 / RFC 4733"},
+      "notes": [
+        "Disable SIP Conntrack / SIP ALG in UniFi Network (Settings -> Security -> Connection Tracking) AND on any upstream ISP router.",
+        "Use LLDP-MED Voice VLAN on commercial desks with PCs daisy-chained behind IP phones (avoid USW PoE Lite due to daisy-chain reboot LLDP bug).",
+        "Set PBX Direct Media = No for DoorBird/intercom extensions and enable Early Media (183) for pre-answer video preview."
+      ]
+    },
     "unifi": {
       "displayName": "Ubiquiti UniFi Switching & Gateways",
       "proAvMinNetworkVersion": "8.4.59",
