@@ -1,7 +1,7 @@
 ---
 name: infinitybridge-field-ops
-description: Operate InfinityBridge Cloud fleet, projects, diagnostics, SFTP/FileOps, driver deploys, and operational console via 17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive). Use for general project/processor triage, `set_ai_read_only` unlocking, safe/operational console, and driver installs; for Crestron Home CWS v2 commissioning recipes use `crestron-home-engineering`.
-version: 1.4.0
+description: Operate InfinityBridge Cloud fleet, projects, diagnostics, SFTP/FileOps, driver deploys, and operational console via 17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive), 5 Resources, and 6 Prompts. Use for general project/processor triage, `set_ai_read_only` unlocking, safe/operational console, and driver installs; for Crestron Home CWS v2 commissioning recipes use `crestron-home-engineering`.
+version: 1.5.0
 license: MIT
 compatibility: "Requires InfinityBridge Cloud MCP (/mcp) + INFINITY_API_KEY; optional InfinityBridge Proxy GPUI for LAN-only discovery/sideload."
 ---
@@ -35,18 +35,20 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 8. **SIMPLAccess boundary**: `ib_simpl_read` / `ib_simpl_write` are strictly for non-Home `SIMPLAccess` processors (Home returns `409`). Debugger watch sessions are bounded (`1000–10000 ms`) and wait for `debugger_stopped` after `RESET` + `TIME OFF` + `ALL OFF` before closing the socket.
 9. **Project AI write lock with 24h sliding auto-relock (`ib_projects_write(action="set_ai_read_only")`)**: Each project enforces `effectiveAiReadOnly = ai_read_only || ai_writable_until IS NULL || ai_writable_until <= NOW()` strictly for **`ibk_` API-key / MCP / Proxy AI clients** (human Cloud UI sessions unaffected). AI clients may lock (`aiReadOnly: true`) freely; unlocking (`aiReadOnly: false`) requires **`owner`/`admin` role + exact `confirmProjectName` + optional `durationHours` (`1..24`, default `24`)**. Successful MCP writes slide `ai_writable_until` forward by 24h automatically (15-min debounce); idle projects auto-relock to read-only. Read-only projects allow all reads & safe console (`IPT -P:<slot>`, `VER`, etc.) and reject writes with `403 project_ai_read_only`. See Cloud's **`/<workspace>/mcp-skills`** page for setup.
 
-## Tool Map (17 Zero-Legacy MCP Tools)
+## Tool Map (17 Zero-Legacy MCP Tools — MCP v1.2.0 / `@infinitybridge/contracts` `4.5.0`)
+
+Error responses return structured `{ code, status, message, nextAction }` hints; oversized payloads truncate cleanly with structural counts and a summary instead of failing mid-JSON.
 
 ### Read-Only Tools (7)
 | Tool | Profiles | Summary |
 |---|---|---|
-| `ib_fleet_read` | `all\|home\|simpl` | `scope: session \| projects \| project \| project_inventory \| processors \| processor \| driver_updates_check \| driver_updates_status` (surfaces non-secret `ibAdminStatus` / `provisioningDefaultsConfigured` when present in API payload) |
-| `ib_proxy_read` | `all\|home\|simpl` | `action: status \| lan_discover \| lan_probe \| driver_install_plan \| driver_install_status` |
+| `ib_fleet_read` | `all\|home\|simpl` | `scope: session \| projects \| project \| project_inventory \| processors \| processor \| driver_updates_check \| driver_updates_status \| project_categories \| licenses \| processor_entitlements \| processor_agents \| telemetry_policy \| cloud_status \| check_mac \| claim_status \| provisioning_defaults \| device_alarms \| device_events \| project_inventory_events \| project_inventory_actions \| device_credentials_status \| infinity_adm_status \| program_backups \| project_storage \| project_health_sweep` (`device_events` & `project_inventory_events` are bounded SSE snapshots via `durationMs`/`maxEvents`; `project_health_sweep` is bounded via `maxProcessors`; `provisioning_defaults` & `device_credentials_status` never return secrets — `/reveal` remains permanently hard-denied; `processor`/`project` surface non-secret `ibAdminStatus` / `provisioningDefaultsConfigured` when present) |
+| `ib_proxy_read` | `all\|home\|simpl` | `action: status \| lan_discover \| lan_probe \| lan_diagnostics \| driver_install_plan \| driver_install_status` (`lan_diagnostics` dispatches Proxy Agent op `lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`: probes whitelisted LAN ports `[22, 443, 4490, 49000]` with latency + TLS cert SHA-256 fingerprint on `:443`/`:4490`, plus read-only staged `.pkg` metadata) |
 | `ib_diagnostics` | `all\|home\|simpl` | `action: logs \| metrics \| list_safe_commands \| console` (safe zero-arg catalog + 4 slot read patterns: `PROGCOMMENTS:<1-10>`, `APPSTAT -P:<1-10>`, `IPT -P:<1-10\|ALL> [-T]`, `IPTABLE -P:<1-10\|ALL> [-T]`; call `list_safe_commands` for the live list; bare `PROGLOAD` excluded) |
-| `ib_webdriver_read` | `all\|home` | `path?` or `preset: config_export \| entities_export \| lutron_overview \| ir_overview \| integrations_overview` (`includeDetails?`, `summaryOnly?`, `paginate?`, `section?`, `route?`, `pid?`) |
-| `ib_cws_read` | `all\|home` | Direct Cloud default (`route='cloud'`, no Proxy needed): `path?`, `auditDomains?` (incl. `system_info`, `logs`), or `preset: audit \| system_health \| device_capabilities \| drivers \| backups \| programming_summary` (`deviceId?`, `includeCommands?`, `includeProperties?`, `summaryOnly`) |
+| `ib_webdriver_read` | `all\|home` | `path?` or `preset: config_export \| entities_export \| lutron_overview \| ir_overview \| integrations_overview \| logic_overview \| custom_tiles_overview \| thermostats_overview \| vacation_away_overview \| dsc_overview \| cctv_overview \| health_snapshot` (`includeDetails?`, `summaryOnly?`, `paginate?`, `section?`, `route?`, `pid?`) |
+| `ib_cws_read` | `all\|home` | Direct Cloud default (`route='cloud'`, no Proxy needed): `path?`, `auditDomains?` (incl. `system_info`, `logs`), or `preset: audit \| system_health \| device_capabilities \| drivers \| backups \| programming_summary \| rooms_and_devices \| media_and_climate \| scenes_and_sequences \| network_and_updates \| oobe_readiness` (`deviceId?`, `includeCommands?`, `includeProperties?`, `summaryOnly`) |
 | `ib_files_read` | `all\|home\|simpl` | `action: targets \| list \| stat \| storage \| download` (`<= 512 KiB`, `encoding: utf8 \| base64`; optional `targetId`, `credentialMode: primary \| org-chdevice`) |
-| `ib_simpl_read` | `all\|simpl` | Non-Home (`409` on Home): `action: signals \| symbols \| programs \| debugger_watch` |
+| `ib_simpl_read` | `all\|simpl` | Non-Home (`409` on Home): `action: signals \| symbols \| programs \| debugger_watch \| targets \| target_snapshot \| simpl_snapshot \| simpl_captures \| programs_proof \| program_backups \| project_storage` |
 
 ### Safe-Write Tools (2)
 | Tool | Profiles | Summary |
@@ -57,14 +59,37 @@ Append query params to `https://infinity.homecontrol.cl/mcp` to narrow tool surf
 ### Destructive Tools (8)
 | Tool | Profiles | Summary |
 |---|---|---|
-| `ib_projects_write` | `all\|home\|simpl` | `action: create \| update \| set_ai_read_only` (`aiReadOnly`, `confirm?`, `confirmProjectName?`, `durationHours?` 1..24; `owner`/`admin` required to unlock; 24h sliding auto-relock) |
+| `ib_projects_write` | `all\|home\|simpl` | `action: create \| update \| set_ai_read_only \| update_processor \| assign_license \| unassign_license \| set_telemetry_policy \| refresh_inventory \| verify_device_credential \| device_hardware_operation` (governed by `ai_read_only = false` + explicit `confirm` where applicable; `set_ai_read_only` unlock requires `owner`/`admin` + exact `confirmProjectName` + `durationHours?` 1..24 with 24h sliding auto-relock) |
 | `ib_project_delete` | `all\|home\|simpl` | Requires `confirm: true` + exact `confirmName` + writable project |
 | `ib_driver_deploy` | `all\|home` | `mode: cloud_release \| proxy_install \| proxy_sideload_dev` |
-| `ib_webdriver_mutate` | `all\|home` | `method`, `path`, `body?`, `bodyBase64?`, `contentType?`, `expectedRevision?`, `route?`, `pid?` (logic, `.ir`, thermostats, Organizer, Lutron) |
-| `ib_cws_mutate` | `all\|home` | Direct Cloud default (`route='cloud'`); denylist across ~700 `cp.*` cmds; `body` must be JSON object; `command` must match `body.CommandName`; `confirm: true` + `confirmCommand` for 17 high-impact ops; `degradeToConfigurePro: false` by default |
+| `ib_webdriver_mutate` | `all\|home` | `method`, `path`, `body?`, `bodyBase64?`, `contentType?`, `expectedRevision?`, `dryRun?` (full gate/path/body validation without mutating), `preSnapshot?`/`preSnapshotPath?`, `readback?`/`readbackPath?` (automatic post-write readback), `route?`, `pid?` (logic, `.ir`, thermostats, Organizer, Lutron) |
+| `ib_cws_mutate` | `all\|home` | Direct Cloud default (`route='cloud'`); denylist across ~700 `cp.*` cmds; `body` must be JSON object; `command` must match `body.CommandName`; `confirm: true` + `confirmCommand` for 17 high-impact ops; supports `dryRun: true`, optional `preSnapshot`/`preSnapshotPath`, and post-write `readback`/`readbackPath`; `degradeToConfigurePro: false` by default |
 | `ib_files_write` | `all\|home\|simpl` | `action: upload \| mkdir \| rename \| delete` (`upload <= 16 MiB`, protected-path guard; optional `targetId`, `credentialMode: primary \| org-chdevice`) |
 | `ib_simpl_write` | `all\|simpl` | Non-Home (`409` on Home): `action: signal_write` (numeric `0\|1` for `digital`, `400 invalid_signal_value`) `\| debugger_set_signal \| program_upload` (`confirmLoad: true` runs `PROGLOAD -P:<slot>` via SSH) |
 | `ib_console_write` | `all\|home\|simpl` | Requires effectively writable project: `action: console \| reboot \| progreset \| progload` (`confirm: true` for reboot/progreset/progload; factory wipes hard-denied) |
+
+### MCP Resources (5, Read-Only)
+
+Cache-friendly read-only resources (0 Postgres polling; enforce `?lock=1` target pinning):
+
+| URI | Summary |
+|---|---|
+| `infinitybridge://fleet/processors` | Fleet processor list and presence metadata |
+| `infinitybridge://processor/{pid}/summary` | Target processor detail, product, firmware/driver versions, and lock state |
+| `infinitybridge://processor/{pid}/config-export` | Sanitized processor configuration export |
+| `infinitybridge://project/{projectId}/inventory` | Project equipment & device inventory snapshot |
+| `infinitybridge://cws/catalog` | CWS v2 policy catalog (confirmation-required & permanently forbidden commands) |
+
+### MCP Prompts (6 Guided Field-Ops Workflows)
+
+| Prompt | Arguments | Purpose |
+|---|---|---|
+| `audit_processor_health` | `pid?`, `includeLogs?` | End-to-end processor health, presence, firmware, and optional log sweep |
+| `diagnose_network_and_ipt` | `pid?`, `slot?` | Network/LAN diagnostics (`lan_diagnostics`) and `IPT -P:<slot>` triage |
+| `commission_home_room_and_logic` | `pid?`, `roomName?`, `goal?` | Crestron Home room/device commissioning and WebDriver `:4490` logic wiring |
+| `plan_driver_upgrade` | `pid?`, `targetPackage?` | Compatibility, release check, backup readiness, and driver upgrade plan |
+| `triage_simpl_slot` | `pid?`, `slot?`, `symptom?` | Non-Home `SIMPLAccess` slot signals, symbols, `PROGCOMMENTS`/`IPT`, and bounded debugger triage |
+| `audit_project_inventory_and_alarms` | `projectId?` | Project inventory, alarms, bounded event snapshot, and multi-processor health sweep |
 
 ## Reference Guides (7 Files)
 
@@ -82,6 +107,6 @@ Read only the reference relevant to your current task:
 
 1. Call `ib_proxy_read(action="status")` (if local LAN work is needed) and `ib_fleet_read(scope="processors")` to confirm target identity and online/presence state.
 2. Bind target with `ib_session_target(action="set", pid="<uuid>")` (unless pinned via `?pid=`/`?lock=1`).
-3. Read current state first (`ib_fleet_read`, `ib_webdriver_read`, `ib_cws_read`, `ib_files_read`, or `ib_simpl_read`).
-4. Plan and explain mutations before executing; use `expectedRevision` on WebDriver mutations, `confirm`+`confirmCommand` on confirmation-gated CWS ops, and `confirmLoad: true` for SIMPL program loads.
-5. Verify post-change state with a readback call and report exact outcomes, warnings, or async `taskId`/`commandId`.
+3. Read current state first (`ib_fleet_read`, `ib_webdriver_read`, `ib_cws_read`, `ib_files_read`, `ib_simpl_read`, or read-only MCP Resources `infinitybridge://...`).
+4. Plan and explain mutations before executing; use `dryRun: true` and optional `preSnapshot`/`preSnapshotPath` on `ib_webdriver_mutate`/`ib_cws_mutate` when validating risky writes, `expectedRevision` on WebDriver mutations, `confirm`+`confirmCommand` on confirmation-gated CWS ops, and `confirmLoad: true` for SIMPL program loads.
+5. Verify post-change state via automatic `readback`/`readbackPath` (or a follow-up read) and report exact outcomes, warnings, `nextAction` hints on error, or async `taskId`/`commandId`.

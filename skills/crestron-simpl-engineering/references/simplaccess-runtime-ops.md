@@ -7,7 +7,13 @@ Auth: `Authorization: Bearer <ibk_...>` resolved in memory from `INFINITY_API_KE
 1. **`ib_simpl_read(action="signals", refresh=true)`**: always pass `refresh=true` before writes; writes fail with `409 signal_inventory_stale` if snapshot is stale.
 2. **`ib_simpl_write(action="signal_write")`**: requires `projects.ai_read_only = false` (`403 project_ai_read_only` otherwise), `signalId`, `signalType` (`digital`|`analog`|`serial`), and **numeric** `0|1` for digital (`400 invalid_signal_value` for non-`0|1`). Returns **`202 Accepted`** (`retrySafe: false`); poll `signals(refresh=true)` instead of retrying.
 3. **`ib_simpl_read(action="symbols")`**: MCP auto-resolves `connectionEpoch` from `/detail` and auto-discovers the unique `.zig`/`.sig` basename in `/programXX/` when omitted. Parses `LOGOSSIG001.000` (UTF-16LE) and `RLSIG0001` (UTF-8), inflating `.zig` via `fflate`.
-4. **`ib_simpl_read(action="programs")`**: fetches `/api/program-backups` for the processor's project.
+4. **`ib_simpl_read` inventory & snapshot actions (MCP v1.2.0)**:
+   - `programs`: aggregates `simpl-snapshot`, `program-backups` (project-scoped), and optional `simpl-captures`.
+   - `targets` / `target_snapshot`: inspect SIMPL targets and per-target runtime snapshots.
+   - `simpl_snapshot` / `simpl_captures`: read the live SIMPL runtime snapshot and stored debugger/signal captures.
+   - `programs_proof`: inspect loaded program proof / slot verification metadata.
+   - `program_backups` / `project_storage`: list project program backup archives and storage usage.
+   - Guided MCP prompts: `triage_simpl_slot` (`pid?`, `slot?`, `symptom?`) and `diagnose_network_and_ipt` (`pid?`, `slot?`).
 5. **`ib_simpl_read(action="debugger_watch")`**: bounded `1000–10000 ms` (use `>= 6000 ms` over Cloud so SSH handshake completes before the timer fires — shorter windows may finish with `stopResult: "not-needed"`). WSS protocol order:
    - Client sends `{ type: "init" }` on WS open.
    - Server connects SSH and sends `{ type: "status", status: "connected" }`.

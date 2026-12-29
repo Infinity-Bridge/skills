@@ -8,9 +8,10 @@ Concise operational playbook for `ib_cws_read`, `ib_cws_mutate`, and desktop **C
 
 ## 1. Transport, Policy & Pitfalls
 
-1. **Direct Cloud transport (default):** `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `/api/tunnel/configure` (no Proxy GPUI required). Use `ib_cws_read(preset="system_health")` to read `ServerVersionInfo`, `controlSystem` property groups (`processorInformation`, `network`, `softwareUpdate`, sanitized non-secret `userAccounts`), and `getAvailableLogs` in one tunnel session. Use `route="proxy_lan"` + `lanIp` only for LAN-only targets.
-2. **Denylist policy (project must be effectively writable via `ib_projects_write(action="set_ai_read_only")`):**
+1. **Direct Cloud transport & presets (default):** `ib_cws_read` and `ib_cws_mutate` default to `route="cloud"` over `/api/tunnel/configure` (no Proxy GPUI required). Supported `ib_cws_read` presets: `audit`, `system_health`, `device_capabilities`, `drivers`, `backups`, `programming_summary`, plus domain presets `rooms_and_devices`, `media_and_climate`, `scenes_and_sequences`, `network_and_updates`, and `oobe_readiness`. Read the live CWS policy catalog via MCP Resource `infinitybridge://cws/catalog`. Use `route="proxy_lan"` + `lanIp` only for LAN-only targets.
+2. **Denylist policy & safer mutations (project must be effectively writable via `ib_projects_write(action="set_ai_read_only")`):**
    - Standard CWS v2 & ~560 extended `cp.*` commands run directly. `body` must be a JSON object, and `command` must match `body.CommandName` (`400 cws_command_mismatch` otherwise).
+   - **Safer mutations (MCP v1.2.0):** `ib_cws_mutate` supports `dryRun: true` (full gate/path/body validation without executing), optional `preSnapshot` / `preSnapshotPath` read before mutating, and automatic post-write `readback` / `readbackPath`. Error responses include structured `code`, `status`, `message`, and `nextAction` hints.
    - **17 confirmation-required commands** return `403 cws_confirmation_required` unless `confirm: true` + exact `confirmCommand`.
    - **4 permanently forbidden categories** (`beginFactoryReset`, non-GET `cp.userAccounts:*`, `updateWebAuthenticationToken`, `submitOrder`) always return `403 cws_permanently_forbidden`.
    - `degradeToConfigurePro` defaults to `false`; call `ib_configure_pro_open` explicitly when needed.

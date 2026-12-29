@@ -46,7 +46,7 @@ Use this skill for end-to-end SIMPL Windows engineering on Windows alongside the
    - Inspect `.dip`, `.smft`, `.zig`, and `boot.bt` (`DeviceDBVersion`, embedded `.sig`, and `SourceArchive`) before any upload.
 6. **Deploy, debug & verify live**:
    - Follow [references/simplaccess-runtime-ops.md](references/simplaccess-runtime-ops.md).
-   - Use `scripts/mcp_simpl_lab.py` or direct `/mcp?profile=simpl` calls: `ib_simpl_read` (`signals`, `programs`, `symbols`, `debugger_watch`), `ib_simpl_write` (`signal_write`, `debugger_set_signal`, `program_upload`), `ib_files_read`/`ib_files_write`, `ib_diagnostics`.
+   - Use `scripts/mcp_simpl_lab.py` or direct `/mcp?profile=simpl` calls: `ib_simpl_read` (`signals`, `programs`, `symbols`, `debugger_watch`, `targets`, `target_snapshot`, `simpl_snapshot`, `simpl_captures`, `programs_proof`, `program_backups`, `project_storage`), `ib_simpl_write` (`signal_write`, `debugger_set_signal`, `program_upload`), `ib_files_read`/`ib_files_write`, `ib_diagnostics`, or guided MCP prompts `triage_simpl_slot` and `diagnose_network_and_ipt`.
    - Verify loaded headers with `PROGCOMMENTS:<slot>`, IP table state with `IPT -P:<slot>`, and always send `DBGSIGNAL:<slot> RESET`, `TIME OFF`, `ALL OFF` teardown.
 
 ## References & Scripts

@@ -10,6 +10,8 @@ Use this reference when updating drivers from Cloud Releases or sideloading a lo
 
 ## Cloud Update Flow (Release)
 
+*(Tip: use the `plan_driver_upgrade` MCP prompt (`pid?`, `targetPackage?`) to walk through pre-flight checks, backup readiness, and upgrade steps.)*
+
 1. Check installed versions via `ib_fleet_read(scope="processor", pid=...)`.
 2. Call `ib_fleet_read(scope="driver_updates_check", pid=...)` to compare installed versions against available stable releases.
 3. Verify compatibility matrix and `connectionEpoch` before applying.
@@ -20,7 +22,7 @@ Use this reference when updating drivers from Cloud Releases or sideloading a lo
 
 ## Local Install & Sideload Flow (Writable Project Required)
 
-1. Verify Proxy GPUI (`0.2.21+`) is connected via `ib_proxy_read(action="status")` and target project is effectively writable.
+1. Verify Proxy GPUI (`0.2.21+`) is connected via `ib_proxy_read(action="status")` and target project is effectively writable. Optionally run `ib_proxy_read(action="lan_diagnostics", ...)` (`lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`) to verify LAN ports `[22, 443, 4490, 49000]`, TLS cert SHA-256 fingerprints on `:443`/`:4490`, and read-only staged `.pkg` metadata.
 2. Call `ib_proxy_read(action="driver_install_plan", pid=..., source="cloud"|"local_pkg", ...)` (read-only).
 3. Review `steps`, `warnings`, and `requiresReboot` with the operator.
 4. Call `ib_driver_deploy(mode="proxy_install" | "proxy_sideload_dev", pid=..., ...)`.

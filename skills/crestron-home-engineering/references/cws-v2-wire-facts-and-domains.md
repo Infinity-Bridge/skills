@@ -16,13 +16,21 @@ Reference for `ib_cws_read` and `ib_cws_mutate` on Crestron Home OS `4.12+` (val
 | `drivers` | Queries gateway `-6`: with `query` calls `cp.platformDriverController:getDrivers`; without `query` calls `getDriverMetadataFilterOptions`. |
 | `backups` | Auto-discovers `controlSystem` device (`UxCategories=cp.deviceUxCategory:controlSystem`, e.g. `52001`) and runs `cp.processorBackupRestore:beginConfigurationListRetrieval` with `{ deployCode: "" }`. |
 | `programming_summary` | `GET /cws/api/v2/Programming`. |
+| `rooms_and_devices` | Locations and device assignments snapshot (`Locations` + `Devices`). |
+| `media_and_climate` | Audio/media routing (`/cws/api/v2/media/`) and climate/thermostat devices snapshot. |
+| `scenes_and_sequences` | Scenes, groups, quick actions, and sequence programming overview. |
+| `network_and_updates` | Network properties and OS/device software update state. |
+| `oobe_readiness` | OOBE/commissioning readiness summary (agreement, system/dealer metadata, region, accounts status). |
 
 ### `ib_cws_mutate` Parameters
 - `method`, `path`, `command?`, `body?` (must be a JSON object — stringified JSON is rejected)
 - `command` vs `body.CommandName` must match (case-insensitive) or MCP rejects with `400 cws_command_mismatch` (`400 cws_command_required` if neither supplied on `/Command` calls).
-- `confirm?`, `confirmCommand?` (for the 17 confirmation-gated commands; see [cws-policy-and-confirmations.md](cws-policy-and-confirmations.md))
+- `confirm?`, `confirmCommand?` (for the 17 confirmation-gated commands; see [cws-policy-and-confirmations.md](cws-policy-and-confirmations.md) or MCP Resource `infinitybridge://cws/catalog`)
+- `dryRun?` (`true` validates all gates, paths, and body without executing the mutation)
+- `preSnapshot?`, `preSnapshotPath?` (optional read captured before mutating)
 - `waitForEvent?`, `waitEventTimeoutMs?` (`1000..30000 ms`, listens on WSS `:49000` over the same tunnel session)
-- `readbackPath?` (always recommended as the authoritative state check)
+- `readback?`, `readbackPath?` (automatic post-write readback; always recommended as the authoritative state check)
+- Error responses include structured `code`, `status`, `message`, and actionable `nextAction` hints.
 
 ## 2. Verified Crestron Home OS `4.012.0194` Wire Facts & Pitfalls
 

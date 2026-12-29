@@ -29,7 +29,7 @@ Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` ac
 | [`crestron-simpl-engineering`](skills/crestron-simpl-engineering/SKILL.md) | `1.5.0` | **Yes — local `.smw`, all 4 extender families (Device/`Helpers6`, `.chd`, `.sgd`, `.dsj`), compile, triage & `.umc`/`.cmc` libraries work 100% standalone.** *(Live `SIMPLAccess` ops optionally use InfinityBridge MCP `?profile=simpl`.)* | Windows + SIMPL Windows / SPlusCC / `CmSmplLt` + Python 3.10+ (for local builds) | `smw_tool.py`, `extender_tool.py`, `compile_simpl.py`, `mcp_simpl_lab.py` |
 | [`crestron-construct-engineering`](skills/crestron-construct-engineering/SKILL.md) | `1.3.0` | **Yes — local scaffold, Contract Extenders (`.cse2j`/`CheckChdIntegrity`-compliant `.chd`) + numeric/hybrid legacy joins, signal nomenclature, `Csig.*` reserved joins, offline overlay, theming, `.ch5z` build, PC preview/export & `.smw` multi-panel audit work standalone.** | Node 20/24 (or Construct bundled Node) + Python 3.10+ | `ch5_project_tool.py`, `ch5_build_deploy.py`, `ch5_multipanel_check.py` |
 | [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.3.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, OOBE commissioning contract, JSON recipes, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
-| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.4.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
+| [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.5.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
 
 ---
 
@@ -121,7 +121,7 @@ AI agents automatically load the matching skill when your prompt touches its dom
   - *(Live with MCP)* *"Audit the target CP4-R using `ib_cws_read(preset='audit', summaryOnly=true)`, then wire a toggle logic block to the Welcome sequence with `expectedRevision`."*
 
 ### 5. `infinitybridge-field-ops` *(requires InfinityBridge MCP)*
-- **Best for:** safe day-to-day fleet and processor operations across the **17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive)** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock), inventory, diagnostics (`IPT -P:<slot>`), WebDriver/Lutron/IR thermostats (`.ir` sideload), protected SFTP/FileOps, SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
+- **Best for:** safe day-to-day fleet and processor operations across the **17 MCP tools (7 RO / 2 Safe-Write / 8 Destructive), 5 Resources, and 6 Prompts** — projects (incl. `set_ai_read_only` with 24h sliding auto-relock, licenses, telemetry policy, alarms & bounded SSE event snapshots), inventory, diagnostics (`IPT -P:<slot>`, `lan_diagnostics`), WebDriver/Lutron/IR thermostats (`.ir` sideload), CWS v2 presets & `dryRun`/`preSnapshot`/`readback` mutations, protected SFTP/FileOps, SIMPLAccess, local driver deploy, and operational console (`PROGRESET`, `PROGLOAD`, `REBOOT`).
 - **Example prompt:** *"List online processors, bind the Main Controller as session target, check Lutron and IR overview, upload `tv.ir`, and verify with a readback."*
 
 ---

@@ -93,9 +93,15 @@ Server → Client JSON frames:
 
 ---
 
-## 4. Program Inventory & Upload (`ib_simpl_read` `programs`, `ib_simpl_write` `program_upload`)
+## 4. Program Inventory, Snapshots & Upload (`ib_simpl_read`, `ib_simpl_write`)
 
-- **`ib_simpl_read(action="programs")`**: aggregates `simpl-snapshot`, `program-backups` (auto-scoped by `projectId`), and optional `simpl-captures`.
+- **`ib_simpl_read` inventory & snapshot actions (MCP v1.2.0):**
+  - `programs`: aggregates `simpl-snapshot`, `program-backups` (auto-scoped by `projectId`), and optional `simpl-captures`.
+  - `targets` / `target_snapshot`: inspect SIMPL targets and per-target runtime snapshots.
+  - `simpl_snapshot` / `simpl_captures`: read the current SIMPL runtime snapshot and stored debugger/signal captures directly.
+  - `programs_proof`: inspect loaded program proof / slot verification metadata.
+  - `program_backups` / `project_storage`: list project program backup archives and storage usage directly from `ib_simpl_read`.
+  - Guided workflow prompt: `triage_simpl_slot` (`pid?`, `slot?`, `symptom?`) and `diagnose_network_and_ipt` (`pid?`, `slot?`).
 - **`ib_simpl_write(action="program_upload")`**: uploads a compiled `.lpz`/`.cpz` into `/program01`..`/program10/` via `ib_files_write` SFTP upload. Setting `confirmLoad: true` automatically executes `PROGLOAD -P:<slot>` over the authenticated SSH terminal WebSocket when `projects.ai_read_only = false` and returns `progloadStatus: "executed" | "failed"` + `progloadOutput`. You can also invoke `ib_console_write(action="progload"|"progreset", slot=..., confirm=true)` directly.
 - **Safety rules:**
   - Always verify slot (`1..10`) and confirm existing program backup before overwriting or loading.

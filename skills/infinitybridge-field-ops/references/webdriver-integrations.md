@@ -16,7 +16,9 @@ The MCP request queue automatically enforces:
 
 - Always read component state and current `revision` before mutating.
 - Supported path prefixes: `/api/...` (excluding `/api/auth/crestron-login`, `/api/auth/initialize`, `/api/auth/infinity-adm/handoff`, and any `/reveal` path).
-- Presets: `config_export`, `entities_export`, `lutron_overview` (default `/api/lutron/state` + `/api/lutron/commissioning/processors`; pass `includeDetails: true` for extra detail routes), `ir_overview`, and `integrations_overview` (compact read-only state across all 11 integrations: Lutron, DSC, RainBird, DoorBird, Hikvision, Dahua, PowerView, Bond, IR, Native Shades, and discovered `mode.vacation` components; `summaryOnly: true` by default, capped at 3 vacation components).
+- Presets (12 total):
+  - Core & Integrations: `config_export`, `entities_export`, `lutron_overview` (default `/api/lutron/state` + `/api/lutron/commissioning/processors`; pass `includeDetails: true` for extra detail routes), `ir_overview`, `integrations_overview` (compact read-only state across all 11 integrations: Lutron, DSC, RainBird, DoorBird, Hikvision, Dahua, PowerView, Bond, IR, Native Shades, and discovered `mode.vacation` components; `summaryOnly: true` by default, capped at 3 vacation components).
+  - Domain Overviews & Health (MCP v1.2.0): `logic_overview`, `custom_tiles_overview`, `thermostats_overview`, `vacation_away_overview`, `dsc_overview`, `cctv_overview`, `health_snapshot`.
 - Integration read routes are `/api/integrations/programming` and `/api/<integration>/state` (e.g. `/api/lutron/state`, `/api/dsc/state`, `/api/rainbird/state`, `/api/doorbird/state`, `/api/dahua/state`, `/api/hikvision/state`, `/api/powerview/state`, `/api/bond/state`, `/api/irthermostat/state`), `/api/native-shades/list`, and `/api/components/{id}/vacation` — there is no monolithic `/api/integrations` route.
 - When reading large exports (`/api/system/config/export`), pass `section=config|entities`, `offset`, and `limit` (or let auto-pagination iterate via `paginate`).
 
@@ -24,8 +26,9 @@ The MCP request queue automatically enforces:
 
 1. Read the target component (`ib_webdriver_read`) and record its current `revision`.
 2. Send `ib_webdriver_mutate` with `method` (`POST` | `PUT` | `PATCH` | `DELETE`), `path`, optional `body` / `bodyBase64` / `contentType` (used for `.ir` binary uploads via `/api/irthermostat/files?fileName=<name>.ir`), optional `expectedRevision` (injected into plain-object `body`; `X-IB-Strict-Revision: 1` is always sent even when `body` is omitted), and optional `route` / `pid`. Covers logic blocks (`PUT /api/components/{id}/configuration`, not `PATCH` `name`), `.ir` sideload/inspect, IR thermostat CRUD, `/api/organizer/*` room assignment, and Lutron writes. Cloud `/api/proxy` forwards `X-IB-Strict-Revision: 1` when its exact value is `"1"`.
+   - **Safer mutations (MCP v1.2.0):** pass `dryRun: true` to run full gate/path/body validation without executing the mutation; pass `preSnapshot` / `preSnapshotPath` to capture pre-change state before mutating; and pass `readback` / `readbackPath` for automatic post-write verification.
 3. After a cold-swap driver restart (`Native`/`DSC`), allow a 2–3 minute boot window before resuming reads/mutations.
-4. Handle responses accurately:
+4. Handle responses accurately (errors include structured `code`, `status`, `message`, and actionable `nextAction` hints):
    - **`200`/`201`**: verify updated fields and new `revision` from response (or follow-up read).
    - **`202`**: asynchronous operation (`retrySafe: false`) — do not re-submit; poll status.
    - **`400` (`invalid_field`)**: fix field type/schema mismatch and re-send once.

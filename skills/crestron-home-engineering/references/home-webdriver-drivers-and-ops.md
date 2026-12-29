@@ -4,13 +4,16 @@
 
 Use `ib_webdriver_read` and `ib_webdriver_mutate` for InfinityBridge-managed integrations inside Crestron Home:
 
-- **Read presets** (`ib_webdriver_read`):
+- **Read presets** (`ib_webdriver_read`, 12 total):
   - `config_export` — full driver configuration (supports `section`, `paginate: true` anti-413 paging)
   - `entities_export` — entities inventory (use pagination on large projects)
   - `lutron_overview` — Lutron HomeWorks QSX state and commissioning processors (`includeDetails?`)
   - `ir_overview` — `.ir` files and IR thermostat mappings
+  - `integrations_overview` — compact summary across all 11 integrations (`summaryOnly: true` by default)
+  - `logic_overview`, `custom_tiles_overview`, `thermostats_overview`, `vacation_away_overview`, `dsc_overview`, `cctv_overview`, `health_snapshot` — targeted domain overviews and WebDriver health snapshot (MCP v1.2.0)
 - **Safe mutations** (`ib_webdriver_mutate`):
   - Always sends `X-IB-Strict-Revision: 1` (even without a body) and injects `expectedRevision` into plain-object JSON bodies.
+  - Supports `dryRun: true` (full gate/path/body validation without executing), optional `preSnapshot` / `preSnapshotPath` read before mutating, and automatic post-write `readback` / `readbackPath`.
   - On HTTP `409`, re-read the resource, take the new revision, and retry — never force-overwrite.
   - Supports binary payloads via `bodyBase64` + `contentType` (e.g. `.ir` uploads).
   - Never request `/reveal` endpoints (including `/api/organizations/provisioning-defaults/reveal` — permanently hard-denied for AI/MCP with `403`).

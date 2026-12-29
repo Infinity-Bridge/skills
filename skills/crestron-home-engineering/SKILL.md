@@ -41,11 +41,11 @@ Use this skill for end-to-end Crestron Home OS (`4.12+`) commissioning, auditing
 2. **Audit via direct Cloud CWS v2 (`route="cloud"`)**:
    - Fast health sweep (8 domains in 1 tunnel session, ~2.5s): `ib_cws_read(preset="audit", summaryOnly=true)`.
    - Single-tunnel control-system health (`ServerVersionInfo` + `processorInformation`/`Network`/`SoftwareUpdate`/sanitized `userAccounts` + `getAvailableLogs`): `ib_cws_read(preset="system_health")`.
-   - Targeted presets: `device_capabilities`, `drivers` (optional `query`), `backups` (auto-discovers `controlSystem` device), `programming_summary`.
-   - WebDriver state (InfinityBridge Main `:4490`): `ib_webdriver_read` presets `config_export`, `entities_export`, `lutron_overview`, `ir_overview`, `integrations_overview`.
+   - Targeted presets: `device_capabilities`, `drivers` (optional `query`), `backups` (auto-discovers `controlSystem` device), `programming_summary`, plus domain presets `rooms_and_devices`, `media_and_climate`, `scenes_and_sequences`, `network_and_updates`, and `oobe_readiness`. Read the live CWS policy catalog via MCP Resource `infinitybridge://cws/catalog` (or run guided prompt `commission_home_room_and_logic`).
+   - WebDriver state (InfinityBridge Main `:4490`): `ib_webdriver_read` presets `config_export`, `entities_export`, `lutron_overview`, `ir_overview`, `integrations_overview`, `logic_overview`, `custom_tiles_overview`, `thermostats_overview`, `vacation_away_overview`, `dsc_overview`, `cctv_overview`, `health_snapshot`.
 3. **Mutate & verify**:
-   - Native Crestron Home config: `ib_cws_mutate` with optional `waitForEvent` (`waitEventTimeoutMs: 1000..30000`, server-side Cloud vault WSS `:49000` auth returning `eventAuthenticated: true|false` with zero credential/token leakage) and `readbackPath`. Always treat HTTP readback (`Error === null` + verified state) as authoritative.
-   - Logic blocks, Organizer rooms, Lutron QSX, IR thermostats, `.ir` binaries: `ib_webdriver_mutate` with `expectedRevision`.
+   - Native Crestron Home config: `ib_cws_mutate` with optional `dryRun: true` (validates gates/path/body without executing), optional `preSnapshot` / `preSnapshotPath`, `waitForEvent` (`waitEventTimeoutMs: 1000..30000`, server-side Cloud vault WSS `:49000` auth returning `eventAuthenticated: true|false` with zero credential/token leakage), and automatic post-write `readback` / `readbackPath`. Always treat HTTP readback (`Error === null` + verified state) as authoritative.
+   - Logic blocks, Organizer rooms, Lutron QSX, IR thermostats, `.ir` binaries: `ib_webdriver_mutate` with `expectedRevision`, optional `dryRun: true`, `preSnapshot` / `preSnapshotPath`, and automatic `readback` / `readbackPath`.
    - Third-party driver updates: `ib_driver_deploy` (`cloud_release` | `proxy_install` | `proxy_sideload_dev`) or `/user/ThirdPartyDrivers/Import` + CWS local driver refresh/swap.
 4. **Recover or escalate**:
    - Safe console diagnostics: `ib_diagnostics(action="console")` (works on read-only projects).

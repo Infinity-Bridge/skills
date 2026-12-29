@@ -2,13 +2,36 @@
 
 Use this reference when creating/updating projects, auditing fleet readiness, or onboarding Crestron Home / SIMPL processors.
 
-## Listing & Creating Projects
+## Listing, Creating & Managing Projects (`ib_fleet_read` / `ib_projects_write`)
 
-1. Call `ib_fleet_read(scope="projects")` to inspect existing projects, category IDs, processor counts, and equipment counts.
+1. Call `ib_fleet_read(scope="projects")` (and `scope="project_categories"` for valid category IDs) to inspect existing projects, processor counts, and equipment counts.
 2. Call `ib_fleet_read(scope="project", projectId=...)` to verify assigned processors before modifying metadata.
 3. Call `ib_projects_write(action="create", name=..., categoryId=..., ...)` with optional `contacts`, `address`, `notes`, and an `idempotencyKey` to avoid duplicates on retry.
 4. Call `ib_projects_write(action="update", projectId=..., ...)` to edit `address`, `notes`, or `contacts` only (`PATCH /api/projects/{id}` rejects `name` and `categoryId`).
-5. For destructive removal, call `ib_project_delete` **only after explicit user confirmation** with `confirm: true` **and** exact `confirmName` (plus optional `deleteProgramBackups` / `expectedProcessorCount`).
+5. **Expanded project & fleet management actions (`ib_projects_write`, requires `ai_read_only = false` + explicit `confirm` where applicable):**
+   - `update_processor` — update processor metadata/assignment fields.
+   - `assign_license` / `unassign_license` — manage processor license entitlements (inspect first via `ib_fleet_read(scope="licenses")` and `scope="processor_entitlements"`).
+   - `set_telemetry_policy` — update telemetry settings (inspect first via `ib_fleet_read(scope="telemetry_policy")`).
+   - `refresh_inventory` — trigger a project inventory refresh.
+   - `verify_device_credential` — trigger server-side credential verification without exposing secrets.
+   - `device_hardware_operation` — invoke governed device hardware actions (confirm target and check `project_inventory_actions` first).
+6. For destructive removal, call `ib_project_delete` **only after explicit user confirmation** with `confirm: true` **and** exact `confirmName` (plus optional `deleteProgramBackups` / `expectedProcessorCount`).
+
+### Additional `ib_fleet_read` Scopes (MCP v1.2.0)
+
+| Scope | Purpose & Bounds |
+|---|---|
+| `project_categories`, `cloud_status` | Organization project categories and Cloud service/relay status |
+| `licenses`, `processor_entitlements`, `processor_agents` | Org license pool, per-processor entitlements, and connected agents |
+| `telemetry_policy`, `infinity_adm_status` | Processor/org telemetry policy and Infinity ADM status |
+| `check_mac`, `claim_status` | Pre-onboarding MAC lookup and processor claim readiness |
+| `provisioning_defaults`, `device_credentials_status` | Non-secret provisioning defaults and credential status metadata (never returns secrets; `/reveal` remains permanently hard-denied) |
+| `device_alarms`, `project_inventory_actions` | Active device alarms and available inventory actions |
+| `device_events`, `project_inventory_events` | **Bounded SSE snapshots** (`durationMs`, `maxEvents`) — never unbounded streams |
+| `program_backups`, `project_storage` | Project-level program backup archive list and storage usage |
+| `project_health_sweep` | **Bounded multi-processor sweep** (`maxProcessors`) across a project |
+
+> For cache-friendly read-only lookups (0 Postgres polling, respects `?lock=1`), clients can also read MCP Resources `infinitybridge://fleet/processors`, `infinitybridge://processor/{pid}/summary`, `infinitybridge://processor/{pid}/config-export`, and `infinitybridge://project/{projectId}/inventory`, or invoke guided prompts `audit_processor_health`, `diagnose_network_and_ipt`, and `audit_project_inventory_and_alarms`.
 
 ## Processor Discovery & Target Selection
 
@@ -17,15 +40,15 @@ Use this reference when creating/updating projects, auditing fleet readiness, or
   - `product`: `"home-driver" | "simplaccess"`
   - `cloudEligible`, `canUseConfigureProxy`, `driverVersion`, `firmwareVersion`
   - `connectionEpoch`: required when dispatching diagnostic console or driver updates.
-- **Local LAN discovery**: call `ib_proxy_read(action="lan_discover")` or `ib_proxy_read(action="lan_probe", ip=...)`. This routes through the user's connected InfinityBridge Proxy GPUI over `/api/ws/proxy-agent`.
+- **Local LAN discovery & diagnostics**: call `ib_proxy_read(action="lan_discover")`, `ib_proxy_read(action="lan_probe", ip=...)`, or `ib_proxy_read(action="lan_diagnostics", ...)` (Proxy Agent op `lan.diagnostics` on `@infinitybridge/contracts` `4.5.0`: probes whitelisted LAN ports `[22, 443, 4490, 49000]` with latency + TLS cert SHA-256 fingerprint on `:443`/`:4490`, plus read-only staged `.pkg` metadata). Routes through the user's connected InfinityBridge Proxy GPUI over `/api/ws/proxy-agent`.
 - Always confirm target identity (project name, processor name, MAC, model, IP) before switching write targets with `ib_session_target(action="set", pid=...)` (note: if the connection uses `?lock=1&pid=<id>`, switching targets returns `403 target_locked`).
 - When present in Cloud API responses, `ib_fleet_read(scope="processor")` / `ib_fleet_read(scope="project")` surface non-secret `ibAdminStatus` (with sensitive keys stripped) and boolean `provisioningDefaultsConfigured`. If absent from the API payload, MCP omits those keys rather than synthesizing defaults.
 
 ## Health & Onboarding Verification
 
-1. **CWS v2 system health (1 tunnel session)**: call `ib_cws_read(preset="system_health")` to read `ServerVersionInfo`, `controlSystem` property groups (`cp.processorInformation*`, `cp.processorNetwork*`, `cp.processorSoftwareUpdate*`, sanitized non-secret `cp.userAccounts*`), and `cp.processorOperations:getAvailableLogs`. Alternatively request `ib_cws_read(auditDomains=["system_info", "logs"])`.
-2. **WebDriver integrations snapshot**: call `ib_webdriver_read(preset="integrations_overview")` (`summaryOnly=true` by default) to inspect status/counts across all 11 integrations (Lutron, DSC, RainBird, DoorBird, Hikvision, Dahua, PowerView, Bond, IR, Native Shades, and discovered `mode.vacation` components) in one bounded call.
-3. **Backup readiness**: call `ib_cws_read(preset="backups")` before any firmware, network, or topology change.
+1. **CWS v2 system health & OOBE readiness (1 tunnel session each)**: call `ib_cws_read(preset="system_health")` to read `ServerVersionInfo`, `controlSystem` property groups (`cp.processorInformation*`, `cp.processorNetwork*`, `cp.processorSoftwareUpdate*`, sanitized non-secret `cp.userAccounts*`), and `cp.processorOperations:getAvailableLogs` (or `auditDomains=["system_info", "logs"]`). For onboarding checks, call `ib_cws_read(preset="oobe_readiness")` and `ib_cws_read(preset="network_and_updates")`.
+2. **WebDriver health & integrations snapshot**: call `ib_webdriver_read(preset="health_snapshot")` or `ib_webdriver_read(preset="integrations_overview")` (`summaryOnly=true` by default) to inspect status/counts across all 11 integrations (Lutron, DSC, RainBird, DoorBird, Hikvision, Dahua, PowerView, Bond, IR, Native Shades, and discovered `mode.vacation` components) in one bounded call.
+3. **Backup & fleet readiness**: call `ib_cws_read(preset="backups")` before any firmware, network, or topology change, and `ib_fleet_read(scope="project_health_sweep", projectId=..., maxProcessors=...)` for a bounded project-wide check.
 
 ## Sanitized Configuration Export & Inventory
 
