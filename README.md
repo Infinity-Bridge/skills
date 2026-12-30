@@ -34,7 +34,7 @@ Use `crestron-simpl-engineering` → `references/signal-naming-convention.md` ac
 | [`crestron-construct-engineering`](skills/crestron-construct-engineering/SKILL.md) | `1.3.0` | **Yes — local scaffold, Contract Extenders (`.cse2j`/`CheckChdIntegrity`-compliant `.chd`) + numeric/hybrid legacy joins, signal nomenclature, `Csig.*` reserved joins, offline overlay, theming, `.ch5z` build, PC preview/export & `.smw` multi-panel audit work standalone.** | Node 20/24 (or Construct bundled Node) + Python 3.10+ | `ch5_project_tool.py`, `ch5_build_deploy.py`, `ch5_multipanel_check.py` |
 | [`crestron-home-engineering`](skills/crestron-home-engineering/SKILL.md) | `1.4.0` | **Reference usable standalone** (Crestron Home OS 4.12+ CWS v2 DTOs, OOBE commissioning contract, JSON recipes, confirmation gates & WebDriver `:4490` architecture). *(Live commissioning requires InfinityBridge MCP `?profile=home`.)* | Any OS (Markdown reference); InfinityBridge MCP for live control | — |
 | [`infinitybridge-field-ops`](skills/infinitybridge-field-ops/SKILL.md) | `1.8.0` | **No — requires InfinityBridge** | InfinityBridge Cloud MCP (`/mcp`) + `INFINITY_API_KEY` + optional Proxy GPUI | — |
-| [`networking`](skills/networking/SKILL.md) | `1.2.1` | **Yes — 100% standalone** | Any OS + Python 3.10+ (stdlib only) + optional UniFi Network 8.x/9.x/10.x controller/API key | `unifi_tool.py`, `network_audit.py` |
+| [`networking`](skills/networking/SKILL.md) | `1.2.2` | **Yes — 100% standalone** | Any OS + Python 3.10+ (stdlib only) + optional UniFi Network 8.x/9.x/10.x controller/API key | `unifi_tool.py`, `network_audit.py` |
 
 ---
 
@@ -71,7 +71,7 @@ python sync_skills.py
 python sync_skills.py --skill crestron-construct-engineering --skill crestron-simplplus-simplsharp --skill crestron-simpl-engineering --skill networking
 
 # Pin an immutable release tag instead of main
-python sync_skills.py --ref v1.8.0 --tag
+python sync_skills.py --ref v1.8.1 --tag
 ```
 
 ---
@@ -161,7 +161,7 @@ python sync_skills.py --check
 python sync_skills.py
 
 # Update to a specific tagged release
-python sync_skills.py --ref v1.8.0 --tag
+python sync_skills.py --ref v1.8.1 --tag
 ```
 
 ---
