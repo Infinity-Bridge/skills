@@ -1,6 +1,6 @@
 ---
 name: networking
-version: 1.2.1
+version: 1.2.2
 license: MIT
 compatibility: "100% standalone (cross-platform Markdown references + Python 3.10+ stdlib CLI tools for Ubiquiti UniFi Network 8.x/9.x/10.x Local Integration API, Site Manager Cloud API, and Local Controller REST API)."
 description: "Configure, audit, and troubleshoot Ubiquiti UniFi networks (UDM/UCG/UXG, USW Pro/Pro Max/Enterprise/HD, U6/U7 APs) for AV & home/building automation — VLANs, switch port profiles and per-port VLAN/PoE assignments, DHCP fixed-IP reservations, Zone-Based Firewall, WiFi RF/roaming, Crestron (4-Series, Crestron Home, Control Subnet, DM NAX, DM NVX), Lutron (HomeWorks QSX, RadioRA 3, Athena, LEAP/LIP, multicast), DoorBird (video intercoms, A1101/A1081, DHCP-only), SIP/VoIP IP phones (Yealink/Grandstream/PBX/Rava/LLDP-MED/SIP ALG), AES67/Dante Pro AV QoS, and L1-L7 diagnostics."
