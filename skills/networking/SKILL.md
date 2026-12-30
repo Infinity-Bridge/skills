@@ -14,11 +14,12 @@ Use this skill to design, configure, automate, audit, and troubleshoot Ethernet 
 
 ## Core Safety & Change Guardrails
 
-1. **Zero-leak credentials (OS Vault or env only — NEVER in AI chat)**:
-   - **Recommended for Antigravity / Codex / Claude Code / OpenCode:** Run `python scripts/unifi_tool.py auth-save --profile <name> --host https://<ip>` **once in your own local terminal** (hidden prompt → encrypted via **Windows DPAPI** at `%USERPROFILE%\.unifi-skill\profiles\<name>.json` or **macOS Keychain**). The agent then calls `unifi_tool.py --profile <name> ...` and secrets are decrypted in memory only — **the LLM never sees passwords or API keys**.
-   - **Account types:** Official Integration API v1 / Site Manager Cloud uses `UNIFI_API_KEY` (*Control Plane → Integrations* or `unifi.ui.com/settings/api-keys`). Local Controller REST API (required for `set-port` / `port_overrides`, `port-profiles`, `poe-cycle`, full `export-snapshot`) requires a **Local-Only Admin** (*Admins & Users → Add Admin → Restrict to Local Access Only*, Site/Super Admin) — **UI.com Cloud SSO accounts with 2FA/MFA will fail API login**.
+1. **Zero-leak credentials (API Key first, OS Vault or env only — NEVER in AI chat)**:
+   - **Always prefer `UNIFI_API_KEY` over username/password** (*Control Plane → Integrations* for Local Integration API v1, or `unifi.ui.com/settings/api-keys` for Site Manager Cloud).
+   - **Recommended for Antigravity / Codex / Claude Code / OpenCode:** Run `python scripts/unifi_tool.py auth-save --profile <name> --host https://<ip>` **once in your own local terminal** (hidden prompt → encrypted via **Windows DPAPI** at `%USERPROFILE%\.unifi-skill\profiles\<name>.json` or **macOS Keychain**). The agent then calls `unifi_tool.py --profile <name> ...` and secrets are decrypted in memory only — **the LLM never sees API keys or passwords**.
+   - **Fallback only (when an operation is unsupported by Integration API v1, e.g. `set-port` / `port_overrides`, `port-profiles`, `poe-cycle`):** Ask for a **Local-Only Admin** (*Admins & Users → Add Admin → Restrict to Local Access Only*, Site/Super Admin) stored via `auth-save` — **UI.com Cloud SSO accounts with 2FA/MFA will fail API login**.
    - **SSH Diagnostics:** USW switches/APs use *Settings → System → Advanced → Device Authentication*; UDM/UCG gateways use **`root`** + password from *Control Plane → Console → SSH*.
-   - Never pass passwords/keys as CLI arguments, never print or log credentials, and never commit secrets or customer IPs/configs.
+   - Never pass API keys/passwords as CLI arguments, never print or log credentials, and never commit secrets or customer IPs/configs.
 2. **Dry-run before every mutation**: `scripts/unifi_tool.py` defaults to `--dry-run` for `create-vlan`, `set-port`, and `poe-cycle`. Inspect the planned diff and take a read-only `export-snapshot` backup before passing `--apply`. Always verify with a readback.
 3. **Never cut off your own branch / management path**:
    - Never strip the Management VLAN (`VLAN 1` or custom Mgmt VLAN) from an active switch-to-switch or AP uplink port (`set-port` blocks uplink mutations unless `--allow-uplink` is explicitly confirmed).

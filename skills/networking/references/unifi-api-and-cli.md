@@ -2,15 +2,15 @@
 
 ## 0. Required Credentials & Account Types (Read Before Connecting)
 
-UniFi uses **four distinct credential surfaces** — using the wrong one (especially a Cloud SSO account with 2FA) is the #1 connection failure:
+UniFi uses **four distinct credential surfaces** — **always ask for `UNIFI_API_KEY` first** (and never a Cloud SSO account with 2FA):
 
-| Purpose | Account / Token Type | Where to Create in UniFi UI | Env Var(s) | Works With MFA? |
+| Priority / Purpose | Account / Token Type | Where to Create in UniFi UI | Env Var(s) | Works With MFA? |
 | :--- | :--- | :--- | :--- | :--- |
-| **Official Integration API v1 (Local)** | **Local API Key** | *Control Plane → Integrations* (or *Settings → Integrations*) | `UNIFI_API_KEY` | **Yes** (key-based) |
-| **Site Manager Cloud & Connector Proxy** | **UI.com API Key** | [`unifi.ui.com/settings/api-keys`](https://unifi.ui.com/settings/api-keys) | `UNIFI_API_KEY` + `--console-id` | **Yes** (key-based) |
-| **Local Controller REST API** *(required for `port_overrides`, `portconf`, `poe-cycle`, full `export-snapshot`)* | **Local-Only Admin** (*Site Admin* or *Super Admin*) | *Admins & Users → Add Admin → **Restrict to Local Access Only*** | `UNIFI_USERNAME` + `UNIFI_PASSWORD` | **No — MUST be Local-Only (no UI.com Cloud 2FA)** |
-| **Switch & AP SSH Diagnostics** (`swctrl`, `mca-dump`) | **Device SSH Auth** (user + pass or SSH pubkey) | *Settings → System → Advanced → Device Authentication* | SSH client | N/A |
-| **Gateway SSH Diagnostics** (`UDM`/`UCG`: `tcpdump`, `iptables`, `ubnt-systool`) | **`root` + Console SSH Password** *(NOT the Site Admin password!)* | *Control Plane → Console → SSH* | SSH client (`ssh root@<gw-ip>`) | N/A |
+| **1. Default — Official Integration API v1 (Local)** | **Local API Key** | *Control Plane → Integrations* (or *Settings → Integrations*) | `UNIFI_API_KEY` | **Yes** (key-based) |
+| **2. Remote — Site Manager Cloud & Connector Proxy** | **UI.com API Key** | [`unifi.ui.com/settings/api-keys`](https://unifi.ui.com/settings/api-keys) | `UNIFI_API_KEY` + `--console-id` | **Yes** (key-based) |
+| **3. Fallback only — Local Controller REST API** *(only when unsupported by Integration API v1: `port_overrides`, `portconf`, `poe-cycle`)* | **Local-Only Admin** (*Site Admin* or *Super Admin*) | *Admins & Users → Add Admin → **Restrict to Local Access Only*** | `UNIFI_USERNAME` + `UNIFI_PASSWORD` | **No — MUST be Local-Only (no UI.com Cloud 2FA)** |
+| **4. Switch & AP SSH Diagnostics** (`swctrl`, `mca-dump`) | **Device SSH Auth** (user + pass or SSH pubkey) | *Settings → System → Advanced → Device Authentication* | SSH client | N/A |
+| **5. Gateway SSH Diagnostics** (`UDM`/`UCG`: `tcpdump`, `iptables`, `ubnt-systool`) | **`root` + Console SSH Password** *(NOT the Site Admin password!)* | *Control Plane → Console → SSH* | SSH client (`ssh root@<gw-ip>`) | N/A |
 
 ### Secure Out-of-Band Entry for AI Agents (Antigravity, Codex CLI, Claude Code, OpenCode, Cursor)
 
@@ -82,7 +82,7 @@ python scripts/unifi_tool.py discover --cloud
 | :--- | :--- | :--- | :--- | :--- |
 | **Official Local Integration API v1** | `https://{console}/proxy/network/integration/v1/` | `X-API-Key: <key>` (generated in *Control Plane → Integrations*) | Reading sites, devices, clients; CRUD for `networks` (VLANs), `wifi-broadcasts`, `firewall/zones`, `firewall/policies`, `acl-rules`, `hotspot/vouchers`. | No site CRUD (`/sites` is RO). Switch port profiles (`portconf`) & fine-grained per-port `port_overrides` remain on Local Controller REST API. |
 | **Site Manager Cloud API + Connector Proxy** | `https://api.ui.com/v1/` & `https://api.ui.com/v1/connector/consoles/{consoleId}/proxy/network/integration/v1/` | `X-API-Key: <key>` (`unifi.ui.com/settings/api-keys`) | Multi-site fleet inventory (`/hosts`, `/sites`, `/devices`, `/isp-metrics`, `/sd-wan`) and remote access to consoles behind CGNAT via Connector Proxy. | Native `/v1/*` endpoints are fleet-level RO. Connector Proxy into local `integration/v1` requires **UniFi OS Firmware >= 5.0.3**. |
-| **Local Controller REST API (v1 & v2)** | UniFi OS: `https://{console}/proxy/network/api/s/{site}/...`<br>Standalone: `https://{host}:8443/api/s/{site}/...` | Cookie login (`/api/auth/login` on UniFi OS or `/api/login` standalone) + `X-CSRF-Token` header on writes | **Full switch port management**: `rest/portconf`, `rest/device/{_id}` (`port_overrides`), `cmd/devmgr` (`power-cycle`), `stat/device` (`port_table`, `lldp_table`), `rest/networkconf`, `v2/api/site/{site}/firewall-policies` & `/firewall/zone`. | Unofficial/controller-versioned schemas; always read existing object before `PUT`. |
+| **Local Controller REST API (v1 & v2)** | UniFi OS: `https://{console}/proxy/network/api/s/{site}/...`<br>Standalone: `https://{host}:8443/api/s/{site}/...` | `X-API-Key: <key>` (works on UniFi Network 9.x/10.x for `stat/device`, `stat/sta`, `rest/networkconf`, `rest/portconf`, `rest/setting`, `PUT /rest/device/{_id}`) **or** cookie login (`/api/auth/login` + `X-CSRF-Token`) | **Full switch port management**: `rest/portconf`, `rest/device/{_id}` (`port_overrides`, `stp_priority`, `multicast_router_mode`), `cmd/devmgr` (`power-cycle`), `stat/device`, `rest/networkconf`, `rest/setting` (`igmp_snooping`, `mdns`). | Unofficial/controller-versioned schemas; always read existing object before `PUT`. Note `integration/v1/.../wifi-broadcasts` may return `404` on some FW versions. |
 
 > **OpenAPI Spec:** Every UniFi Network 9.x/10.x console exposes its exact version-matched Integration API OpenAPI schema under **Control Plane → Integrations**.
 
